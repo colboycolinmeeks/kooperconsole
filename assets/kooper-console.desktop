@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Kooper Console
+GenericName=Terminal
+Comment=A terminal with tabs, history and folders
+Exec=kc
+Icon=kooper-console
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;console;tabs;
+StartupNotify=true
+StartupWMClass=kooper-console

@@ -1,0 +1,48 @@
+# Build output (make build / app / release / winres)
+/bin/
+/dist/
+/cmd/kc/rsrc_windows_*.syso
+
+# API docs site (make godoc-site)
+/apidocs/
+
+# Coverage and profiling (make cover)
+/coverage.out
+/coverage.html
+*.test
+*.prof
+*.pprof
+
+# Go workspace files (local only)
+go.work
+go.work.sum
+
+# macOS
+.DS_Store
+._*
+
+# Editors and IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Environment and local secrets
+.env
+.env.*
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Local review notes
+/RECOMMENDATIONS.md
+
+# LinkedIn post draft
+/LINKEDIN.md
+
+# Local release checklist
+/RELEASE.md
+
+# Design notes and plan (maintainer's own)
+/IMPLEMENTATION.md

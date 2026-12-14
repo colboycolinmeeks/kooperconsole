@@ -1,0 +1,52 @@
+── screen ──
+a.txt b.sh  link  sub
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+── drawn ──
+␛[ma.txt ␛[31mb.sh␛[m  ␛[35mlink␛[m  ␛[34msub␛[m                                                           ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+␛[m                                                                                ␛[m
+── log ──
+a.txt b.sh  link  sub

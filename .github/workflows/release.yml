@@ -1,0 +1,188 @@
+name: Release
+
+# Push a tag vX.Y.Z to publish a release (see docs/development.md,
+# "Versions and releases"). Run it by hand (Actions → Release → Run
+# workflow) for a dry run: everything is checked and built, and the
+# archives are kept as the run's artifacts, but nothing is published.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The tag must match Version in internal/version/version.go, and
+  # everything CI checks must pass.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: The tag matches the version
+        id: version
+        run: |
+          v="$(make -s version)"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME doesn't match Version $v in internal/version/version.go"
+            exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Install the window's build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc pkg-config zsh \
+            libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev \
+            libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev
+      # The runner has folders anyone can write to in zsh's function path,
+      # so compinit (run by Ubuntu's /etc/zsh/zshrc) stops every new zsh
+      # to ask about them, and the shell tests wait for a prompt that
+      # never comes.
+      - name: Let zsh trust the runner's function folders
+        run: zsh -c 'autoload -Uz compaudit; compaudit' 2>/dev/null | xargs -r sudo chmod go-w
+      - name: make check
+        run: make check
+
+  # The window needs cgo on macOS and Linux, so each system builds its own:
+  # macOS (both architectures) on a Mac, Linux on Linux of the same
+  # architecture, and FreeBSD and Windows on Linux. FreeBSD is built
+  # without the window (kc --tui). Linux is built on the oldest Ubuntu
+  # GitHub has, so it runs on any glibc from 2.35 (Ubuntu 22.04, Debian 12).
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platforms: darwin/amd64 darwin/arm64
+          - os: ubuntu-22.04
+            platforms: linux/amd64 freebsd/amd64 windows/amd64 windows/arm64
+          - os: ubuntu-22.04-arm
+            platforms: linux/arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install the window's build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc pkg-config zip \
+            libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev \
+            libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev
+      # The icon, version and manifest inside kc.exe.
+      - name: Windows resources
+        if: contains(matrix.platforms, 'windows')
+        run: make winres
+      - name: make package
+        run: make package PLATFORMS="${{ matrix.platforms }}"
+      - name: What the Linux window needs at run time
+        if: runner.os == 'Linux'
+        run: |
+          d=$(mktemp -d)
+          tar -xzf dist/kc-*-linux-*.tar.gz -C "$d"
+          ldd "$d"/*/kc
+      # Signed with a Developer ID and notarised when the repository has
+      # the secrets (see docs/development.md, "The macOS app"), so it opens
+      # without a warning. Otherwise it's signed ad hoc, and the release
+      # notes say how to open it the first time.
+      - name: The macOS app
+        if: runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          if [ -z "$MACOS_CERTIFICATE" ] || [ -z "$NOTARY_KEY_P8" ]; then
+            echo "::warning::No signing certificate or notary key in the repository's secrets: the macOS app is signed ad hoc, not notarised."
+            echo unsigned > dist/macos-app-signing
+            unset MACOS_SIGN_IDENTITY
+            make macos-app
+            exit 0
+          fi
+          # A keychain of its own for the certificate, gone with the runner.
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          pw="$(openssl rand -hex 24)"
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          printf '%s' "$NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+          NOTARY_KEY="$RUNNER_TEMP/notary.p8" REQUIRE_NOTARIZED=1 make macos-app
+          rm "$RUNNER_TEMP/notary.p8"
+          echo notarised > dist/macos-app-signing
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.os }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/RELEASE_NOTES.md
+            dist/macos-app-signing
+          if-no-files-found: error
+
+  # One release with every archive, one SHA256SUMS for them all, and the
+  # notes for this version followed by what to download.
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Gather the archives, their checksums and the notes
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir dist
+          find artifacts -type f \( -name '*.tar.gz' -o -name '*.zip' \) -exec mv {} dist/ \;
+          (cd dist && sha256sum * > SHA256SUMS)
+          cat dist/SHA256SUMS
+          signing=$(cat "$(find artifacts -name macos-app-signing | head -1)" 2>/dev/null || echo none)
+          {
+            cat "$(find artifacts -name RELEASE_NOTES.md | head -1)"
+            echo
+            sed "s/@VERSION@/$VERSION/g" .github/release-downloads.md
+            if [ "$signing" = unsigned ]; then
+              echo
+              sed "s/@VERSION@/$VERSION/g" .github/release-macos-unsigned.md
+            fi
+          } > RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist/*
+            RELEASE_NOTES.md
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Kooper Console $VERSION" \
+            --notes-file RELEASE_NOTES.md \
+            --verify-tag

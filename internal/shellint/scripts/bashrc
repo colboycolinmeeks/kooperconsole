@@ -1,0 +1,20 @@
+# Kooper Console (kc): bash runs this instead of ~/.bashrc (kc starts it with
+# --rcfile). It reads your startup files as bash would by itself, then loads
+# kc's shell integration.
+if [[ -n "$KC_BASH_LOGIN" ]]; then
+  builtin unset KC_BASH_LOGIN
+  [[ -r /etc/profile ]] && builtin source /etc/profile
+  if [[ -r ~/.bash_profile ]]; then
+    builtin source ~/.bash_profile
+  elif [[ -r ~/.bash_login ]]; then
+    builtin source ~/.bash_login
+  elif [[ -r ~/.profile ]]; then
+    builtin source ~/.profile
+  fi
+else
+  [[ -r /etc/bash.bashrc ]] && builtin source /etc/bash.bashrc
+  [[ -r ~/.bashrc ]] && builtin source ~/.bashrc
+fi
+if [[ -n "$KC_INTEGRATION" && -r "$KC_INTEGRATION/kc.bash" ]]; then
+  builtin source "$KC_INTEGRATION/kc.bash"
+fi

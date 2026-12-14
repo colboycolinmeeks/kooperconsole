@@ -1,0 +1,8 @@
+# Every text file has LF line endings, on Windows too: the tests compare
+# files byte for byte (licence headers, LICENSE, golden screens), and the
+# shell scripts kc installs must stay LF to run.
+* text=auto eol=lf
+
+*.png binary
+*.icns binary
+*.ico binary

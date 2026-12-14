@@ -1,0 +1,51 @@
+── screen ──
+  1 package main
+  2
+  3 import "fmt"
+  4
+  5 // main says hello.
+  6 func main() {
+  7         for i := 0; i < 3; i++ {
+  8                 fmt.Println("hello", i) // café ✓
+  9         }
+ 10 }
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+
+── drawn ──
+␛[m␛[38;5;130m  1 package␛[m main                                                                ␛[m
+␛[m␛[38;5;130m  2 ␛[m                                                                            ␛[m
+␛[m␛[38;5;130m  3 import␛[m ␛[31m"fmt"␛[m                                                                ␛[m
+␛[m␛[38;5;130m  4 ␛[m                                                                            ␛[m
+␛[m␛[38;5;130m  5 ␛[34m// main says hello.␛[m                                                         ␛[m
+␛[m␛[38;5;130m  6 func␛[m main() {                                                               ␛[m
+␛[m␛[38;5;130m  7 ␛[m        ␛[38;5;130mfor␛[m i := ␛[31m0␛[m; i < ␛[31m3␛[m; i++ {                                            ␛[m
+␛[m␛[38;5;130m  8 ␛[m                fmt.Println(␛[31m"hello"␛[m, i) ␛[34m// café ✓␛[m                           ␛[m
+␛[m␛[38;5;130m  9 ␛[m        }                                                                   ␛[m
+␛[m␛[38;5;130m 10 ␛[m}                                                                           ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m␛[94m~                                                                               ␛[m
+␛[m                                                                                ␛[m
+── log ──

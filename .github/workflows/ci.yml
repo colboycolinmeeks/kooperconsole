@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Format check, go vet, staticcheck and the tests with the race detector
+  # (make check), on the two systems the window is built and tested on.
+  check:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install the window's build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc pkg-config zsh \
+            libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev \
+            libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev
+      # The runner has folders anyone can write to in zsh's function path,
+      # so compinit (run by Ubuntu's /etc/zsh/zshrc) stops every new zsh
+      # to ask about them, and the shell tests wait for a prompt that
+      # never comes.
+      - name: Let zsh trust the runner's function folders (Linux)
+        if: runner.os == 'Linux'
+        run: zsh -c 'autoload -Uz compaudit; compaudit' 2>/dev/null | xargs -r sudo chmod go-w
+      - name: make check
+        run: make check
+      - name: Build kc with its window
+        run: make build && ./bin/kc --version
+
+  # Every release platform builds (the window only where cgo can be used,
+  # as make release does).
+  cross:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install the window's build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc pkg-config \
+            libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev \
+            libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev
+      - name: make release
+        run: make release
+
+  # Windows: the window needs no cgo there. The tests have never run on
+  # Windows, so this job reports without failing the build until they
+  # pass there once; then remove continue-on-error.
+  windows:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: go vet
+        run: go vet ./...
+      - name: go build
+        run: go build -o kc.exe ./cmd/kc
+      - name: go test
+        run: go test ./...
