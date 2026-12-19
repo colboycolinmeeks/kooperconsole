@@ -1,6 +1,6 @@
 # Kooper Console documentation
 
-This is the full guide to Kooper Console (`kc`) 1.0.0 "Skylight": every
+This is the full guide to Kooper Console (`kc`) 1.1.0 "Moonlight": every
 feature, the keys and mouse actions for each, the settings that change it,
 and where kc keeps its files. For a short introduction, and how to install
 kc on each system, see the [README](README.md#install). For building kc
@@ -520,7 +520,9 @@ keys instead.
 
 kc loads a small script into zsh, bash and fish that tells kc about each
 command: what it was, its folder, when it started, how it ended and how
-long it took. It also reports the line you're typing. This feeds
+long it took. In zsh it also reports the line you're typing; bash can't,
+so there kc reads the line off the screen, after a mark the integration
+adds to the end of your prompt (`PS1`). This feeds
 [history](#history), [folders](#folders-and-jump),
 [script suggestions](#scripts-and-project-commands),
 [command marks](#command-marks-and-prompt-jumps), "copy last output",
@@ -539,8 +541,9 @@ The scripts are written to kc's cache folder, one copy per kc version.
 
 - **bash 3.2**, the one macOS ships, reports commands but can't take
   requests from kc (putting a history entry or script on the command
-  line). There, kc pastes the text instead. bash 4 or later does
-  everything.
+  line). There, kc pastes the text instead.
+- **fish** doesn't show script suggestions as you type. The scripts window
+  (`^] s`) works.
 - **Other shells** (and PowerShell on Windows) run as plain terminals.
   Tabs, search, hints, copy and paste, layouts and logging all work.
   History, folders, script suggestions, command marks, "copy last output"
@@ -655,7 +658,8 @@ Folders that no longer exist are left out. The list is kept in
 ### Suggestions as you type
 
 Type a command that runs a script, and kc lists the scripts above the
-prompt, filtered as you type:
+prompt, filtered as you type (in zsh and bash; in fish, use
+[the scripts window](#the-scripts-window--s)):
 
 | You type | kc shows |
 |---|---|
@@ -683,8 +687,7 @@ prompt, filtered as you type:
 | `esc` | hide the list for this line |
 
 Names that start with what you've typed come first, then names that
-contain it. kc types the rest of the name as if you had, so it works in
-any shell.
+contain it. kc types the rest of the name as if you had.
 
 ### The scripts window: `^] s`
 

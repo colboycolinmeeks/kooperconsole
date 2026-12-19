@@ -11,7 +11,7 @@ import (
 
 // shellOnly are the events only the shell integration may cause: they
 // need the tab's nonce.
-var shellOnly = map[EventKind]bool{EvCwd: true, EvPrompt: true, EvCommand: true, EvDone: true, EvBuffer: true, EvHello: true}
+var shellOnly = map[EventKind]bool{EvCwd: true, EvPrompt: true, EvCommand: true, EvDone: true, EvBuffer: true, EvTyped: true, EvHello: true}
 
 // FuzzFeed feeds a tab arbitrary output, in two reads split anywhere, with
 // recording and logging on: nothing panics, and output that doesn't carry
@@ -24,6 +24,7 @@ func FuzzFeed(f *testing.F) {
 		"\x1b]7766;s3cr3t;cwd;L3RtcA==\x07",
 		"\x1b]7766;wrong;cmd;bHM=\x07\x1b]7766;;prompt\x1b\\",
 		"\x1b]7766;s3cr3t;done;1\x07\x1b]7766;s3cr3t;buf;3;bHMg\x07",
+		"\x1b]7766;s3cr3t;prompt;\x07$ \x1b]7766;s3cr3t;input;\x07npm run a long line\x1b[3J\r\n",
 		"\x1b]7501;state=working;message=hi\x07\x1b]9;4;1;50\x07\x1b]777;notify;a;b\x07",
 		"\x1b]52;c;aGk=\x07\x1b]52;c;?\x07\x1b]0;title\x07\x1b]8;;http://x\x07link\x1b]8;;\x07",
 		"\x1b[?1049h\x1b[2J\x1b[H vim \x1b[?1049l\x1b[31mred\x1b[m\r\x1b[K\b\t\xe2\x9c",

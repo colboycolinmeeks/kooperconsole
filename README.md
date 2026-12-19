@@ -3,7 +3,7 @@
 # Kooper Console
 
 [![CI](https://github.com/colboycolinmeeks/kooperconsole/actions/workflows/ci.yml/badge.svg)](https://github.com/colboycolinmeeks/kooperconsole/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/colboycolinmeeks/kooperconsole/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/colboycolinmeeks/kooperconsole/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 **Kooper Console** (`kc`) is a terminal with tabs. Name, pin and
@@ -513,12 +513,12 @@ Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ```
 $ kc --version
-Kooper Console 1.0.0 "Skylight"
+Kooper Console 1.1.0 "Moonlight"
 A terminal with tabs, history and folders.
 
-  Version:     1.0.0
-  Release:     Skylight
-  Released:    2026-12-14
+  Version:     1.1.0
+  Release:     Moonlight
+  Released:    2026-12-19
   ...
 ```
 

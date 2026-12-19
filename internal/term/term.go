@@ -68,6 +68,7 @@ type Term struct {
 	prompts             []int
 	outStart, outEnd    int
 	outStarted, outEnd2 bool
+	typed               typedLine // the line being typed, read off the screen
 	rec                 *recorder // recording the output, or nil
 	log                 *logger   // logging the output as text, or nil
 	marks               []CommandMark
@@ -225,6 +226,7 @@ func (t *Term) Feed(b []byte) {
 		t.log.output(b)
 	}
 	t.emu.Write(b)
+	t.reportTyped()
 	t.mu.Unlock()
 	if t.dirty != nil {
 		t.dirty()
@@ -319,8 +321,13 @@ func (t *Term) handleKc(data string) {
 				t.prompts = t.prompts[len(t.prompts)-1000:]
 			}
 		}
+		t.typed = typedLine{armed: true}
 		t.emit(Event{Kind: EvPrompt})
+	case "input":
+		// The end of the prompt, from a shell that can't send buf.
+		t.markTyped()
 	case "cmd":
+		t.typed = typedLine{}
 		t.outStart, t.outStarted, t.outEnd2 = t.cursorLine(), true, false
 		// The command was typed on the line before its output.
 		t.marks = append(t.marks, CommandMark{Line: max(0, t.outStart-1), OutStart: t.outStart, Started: time.Now()})
@@ -643,6 +650,9 @@ func (t *Term) shiftLines(n int) {
 		}
 	}
 	t.prompts = prompts
+	if t.typed.at.Line -= n; t.typed.at.Line < 0 {
+		t.typed.marked = false
+	}
 	marks := t.marks[:0]
 	for _, mk := range t.marks {
 		// A command still running keeps its mark, its output from the

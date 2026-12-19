@@ -138,12 +138,15 @@ vet: ## Run go vet
 
 # staticcheck, pinned so everyone and CI run the same checks. `go run`
 # fetches it into the module cache the first time; staticcheck.conf turns
-# on the checks that doc comments start with the name they describe.
+# on the checks that doc comments start with the name they describe. It's
+# built with the Go that builds kc: by itself, `go run` may pick the older
+# one staticcheck's own go.mod asks for, which can't read a newer Go's
+# standard library.
 STATICCHECK ?= honnef.co/go/tools/cmd/staticcheck@v0.8.2
 
 .PHONY: lint
 lint: vet ## Run go vet and staticcheck (pinned; see staticcheck.conf)
-	$(GO) run $(STATICCHECK) ./...
+	GOTOOLCHAIN=$$($(GO) env GOVERSION) $(GO) run $(STATICCHECK) ./...
 
 .PHONY: tidy
 tidy: ## Tidy go.mod / go.sum

@@ -7,7 +7,8 @@ reporting a problem.
 
 | Version | Supported |
 |---|---|
-| 1.0.x (latest) | Yes |
+| 1.1.x (latest) | Yes |
+| 1.0.x | No |
 | Development builds before 1.0.0 | No |
 
 ## Reporting a vulnerability
