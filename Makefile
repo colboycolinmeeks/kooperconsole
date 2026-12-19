@@ -67,21 +67,38 @@ app: build ## Build the macOS app, bin/Kooper Console.app (macOS only)
 macos-app: ## Build the universal macOS app into ./dist, signed and notarised given credentials (see docs/development.md)
 	./scripts/macos-app.sh $(VERSION) '$(LDFLAGS)'
 
+# On Linux (a Chromebook too) the app is kc itself and a launcher entry. The
+# entry names the copy installed here in full: launchers don't have your
+# shell's PATH, so a plain "kc" may be missing, or an older copy elsewhere.
 .PHONY: install-app
-install-app: app ## Build the macOS app and copy it to /Applications
+ifeq ($(HOST_OS),darwin)
+install-app: app ## Build and install the app: /Applications on macOS; ~/git/bin and the app menu on Linux
 	rm -rf "/Applications/Kooper Console.app"
 	cp -R "$(APP)" /Applications/
 	@echo "installed /Applications/Kooper Console.app"
+else ifeq ($(HOST_OS),windows)
+install-app:
+	@echo "make install-app is for macOS and Linux; on Windows use: make install"; exit 1
+else
+install-app: build
+	$(MAKE) deploy
+	$(MAKE) install-desktop DESKTOP_EXEC="$(abspath $(DEPLOY_DIR))/$(BINARY)"
+	@echo "installed Kooper Console $(VERSION): quit kc if it's open, then open it again"
+endif
 
 # Linux: the launcher entry and icon, for the desktop's app menu.
 APPS_DIR  ?= $(HOME)/.local/share/applications
 ICONS_DIR ?= $(HOME)/.local/share/icons/hicolor
+
+# What the launcher entry runs.
+DESKTOP_EXEC ?= kc
 
 .PHONY: install-desktop
 install-desktop: ## Linux: add Kooper Console to the desktop's app menu (kc must be on PATH)
 	@[ "$$(uname -s)" != Darwin ] || { echo "make install-desktop is for Linux; on macOS use: make install-app"; exit 1; }
 	install -d $(APPS_DIR) $(ICONS_DIR)/512x512/apps $(ICONS_DIR)/128x128/apps $(ICONS_DIR)/scalable/apps
 	install -m 0644 assets/kooper-console.desktop $(APPS_DIR)/kooper-console.desktop
+	sed -i.bak 's|^Exec=.*|Exec=$(DESKTOP_EXEC)|' $(APPS_DIR)/kooper-console.desktop && rm -f $(APPS_DIR)/kooper-console.desktop.bak
 	install -m 0644 assets/icon-512.png $(ICONS_DIR)/512x512/apps/kooper-console.png
 	install -m 0644 assets/icon-128.png $(ICONS_DIR)/128x128/apps/kooper-console.png
 	install -m 0644 assets/icon.svg $(ICONS_DIR)/scalable/apps/kooper-console.svg

@@ -1397,8 +1397,11 @@ says how to sign your builds so those stay.
 On x86-64 and ARM64, with the window on X11 or Wayland. The release
 builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 and
 later) and the desktop's own libraries (Wayland, X11, EGL, xkbcommon).
-`make install-desktop` adds Kooper Console to your desktop's app menu. Or
-copy `kooper-console.desktop` and `kooper-console.png` from the release
+From a checkout, `make install-app` builds kc, copies it to `~/git/bin`
+(`DEPLOY_DIR=` for another folder) and adds it to your desktop's app menu,
+on a Chromebook too. Run it again to update, then quit kc and open it.
+`make install-desktop` adds only the menu entry, for the `kc` on your
+desktop's `PATH`, which may not be your shell's. Or copy `kooper-console.desktop` and `kooper-console.png` from the release
 archive to `~/.local/share/applications` and your icons folder. The window
 uses the desktop's clipboard itself; `kc --tui` needs `wl-clipboard`,
 `xclip` or `xsel` for it, and without one copies through OSC 52.

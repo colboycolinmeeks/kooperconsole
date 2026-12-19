@@ -161,8 +161,10 @@ go install github.com/colboycolinmeeks/kooperconsole/cmd/kc@latest
 
 The window needs cgo on macOS and Linux (see [Building](#building)). From
 a checkout, `make app` builds Kooper Console.app for your Mac and
-`make install-app` copies it to Applications; on Linux,
-`make install-desktop` adds it to your app menu.
+`make install-app` copies it to Applications. On Linux, Chromebooks
+included, `make install-app` builds kc, copies it to `~/git/bin` (set
+`DEPLOY_DIR` for another folder) and adds it to your app menu; run it again
+to update.
 
 New tabs run your login shell: `$SHELL`, or, when an app launcher doesn't
 set it, the shell your account has (`dscl` on macOS, the password database
