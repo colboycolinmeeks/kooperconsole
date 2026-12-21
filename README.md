@@ -520,7 +520,7 @@ A terminal with tabs, history and folders.
 
   Version:     1.1.0
   Release:     Moonlight
-  Released:    2026-12-19
+  Released:    2026-12-21
   ...
 ```
 

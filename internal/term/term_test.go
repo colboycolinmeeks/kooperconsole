@@ -6,6 +6,7 @@ package term
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"image/color"
 	"os"
 	"path/filepath"
@@ -352,5 +353,68 @@ func TestClearScrollback(t *testing.T) {
 	tm.ClearScrollback() // nothing to clear: nothing changes
 	if len(tm.CommandMarks(0, 1000)) != 1 {
 		t.Errorf("clearing again lost a mark")
+	}
+}
+
+// Marks go with their lines when a program clears the screen: none are
+// left beside the lines that come after.
+func TestMarksAfterClear(t *testing.T) {
+	for _, c := range []struct {
+		name, seq string
+		kept      int // commands still in the scrollback
+	}{
+		{"clear", "\x1b[3J\x1b[H\x1b[2J", 0},
+		{"clear, scrollback last", "\x1b[H\x1b[2J\x1b[3J", 0},
+		{"ctrl+L", "\x1b[H\x1b[2J", 2},
+	} {
+		for _, lines := range []int{1, 60} { // on the screen, and scrolled off it
+			t.Run(fmt.Sprintf("%s, %d lines", c.name, lines), func(t *testing.T) {
+				tm, _ := collect(t, "n")
+				tm.Resize(40, 24) // room for blank lines between the commands
+				run := func(cmd, out, code string) {
+					tm.Feed([]byte("\x1b]7766;n;prompt\a$ " + cmd + "\r\n\x1b]7766;n;cmd;" + b64(cmd) + "\a"))
+					tm.Feed([]byte(out + "\x1b]7766;n;done;" + code + "\a"))
+				}
+				run("one", strings.Repeat("out\r\n", lines)+"\r\n\r\n\r\n", "1")
+				run("two", "\r\nlast\r\n", "2")
+				run("clear", c.seq, "0")
+				tm.Feed([]byte("\x1b]7766;n;prompt\a$ "))
+
+				top := tm.TopLine(0)
+				for _, mk := range tm.CommandMarks(top, top+1000) {
+					if mk.Exit != 0 {
+						t.Errorf("exit %d is still marked, on screen line %d", mk.Exit, mk.Line-top)
+					}
+				}
+				var kept int
+				for _, mk := range tm.CommandMarks(0, top-1) {
+					if mk.Exit == 0 {
+						continue
+					}
+					kept++
+					if got, want := tm.LineText(mk.Line), []string{"$ one", "$ two"}[mk.Exit-1]; got != want {
+						t.Errorf("exit %d is marked on %q, want %q", mk.Exit, got, want)
+					}
+				}
+				if kept != c.kept {
+					t.Errorf("%d commands marked in the scrollback, want %d", kept, c.kept)
+				}
+				for _, p := range tm.Prompts() {
+					if got := tm.LineText(p); !strings.HasPrefix(got, "$") {
+						t.Errorf("prompt mark on line %d: %q", p, got)
+					}
+				}
+
+				// The next command is marked as usual.
+				tm.Feed([]byte("three\r\n\x1b]7766;n;cmd;" + b64("three") + "\aoops\r\n\x1b]7766;n;done;3\a"))
+				if sel, ok := tm.LastCommandOutput(); !ok || tm.Text(sel) != "oops" {
+					t.Errorf("last output: %q %v", tm.Text(sel), ok)
+				}
+				marks := tm.CommandMarks(top, top+1000)
+				if n := len(marks); n == 0 || marks[n-1].Exit != 3 || tm.LineText(marks[n-1].Line) != "$ three" {
+					t.Errorf("marks after the next command: %+v", marks)
+				}
+			})
+		}
 	}
 }

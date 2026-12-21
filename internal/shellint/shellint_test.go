@@ -194,9 +194,11 @@ func TestBashPromptMark(t *testing.T) {
 		t.Skip("kc has no shell integration on Windows yet")
 	}
 	for name, pc := range map[string]string{
-		"none":      "PS1='P> '\n",
-		"string":    "setps() { PS1='P> '; }\nPROMPT_COMMAND='setps; true;'\n",
-		"array":     "setps() { PS1='P> '; }\nPROMPT_COMMAND=(true setps)\n",
+		"none":   "PS1='P> '\n",
+		"string": "setps() { PS1='P> '; }\nPROMPT_COMMAND='setps; true;'\n",
+		// bash before 5.1 (macOS's) runs only the array's first element,
+		// so setps doesn't run there.
+		"array":     "PS1='P> '\nsetps() { PS1='P> '; }\nPROMPT_COMMAND=(true setps)\n",
 		"two lines": "PS1='top\\nP> '\n",
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -43,7 +43,7 @@ var Releases = []Release{
 	{
 		Version: "1.1.0",
 		Name:    "Moonlight",
-		Date:    "2026-12-19",
+		Date:    "2026-12-21",
 		Notes: []string{
 			"Script suggestions as you type, now in bash too.",
 			"",
@@ -52,6 +52,7 @@ var Releases = []Release{
 			"",
 			"── Fixed ──",
 			"  • In bash, what your {PROMPT_COMMAND} runs before each prompt is no longer taken for a command you typed.",
+			"  • Clearing the screen, with {clear} or {ctrl+L}, no longer leaves the marks of earlier commands ({✓ 19s}, {✗ 2}) beside the new lines.",
 		},
 	},
 	{

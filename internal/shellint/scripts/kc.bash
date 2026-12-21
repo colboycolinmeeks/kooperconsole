@@ -94,8 +94,9 @@ if [[ -n "$bash_preexec_imported" ]]; then
 else
   # A newline, not "; ", after the user's own, which may end with ";".
   PROMPT_COMMAND="_kc_precmd${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
-  if (( ${#PROMPT_COMMAND[@]} > 1 )); then
-    PROMPT_COMMAND+=(_kc_prompt_end) # an array, in bash 5.1 or later
+  # Before 5.1, bash runs only the first element of an array.
+  if (( ${#PROMPT_COMMAND[@]} > 1 && BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 501 )); then
+    PROMPT_COMMAND+=(_kc_prompt_end)
   else
     PROMPT_COMMAND+=$'\n_kc_prompt_end'
   fi
