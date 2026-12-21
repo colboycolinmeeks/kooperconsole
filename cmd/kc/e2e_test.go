@@ -66,8 +66,14 @@ func startKCEnv(t *testing.T, cols, rows int, files map[string]string, env []str
 	if testing.Short() {
 		t.Skip("end-to-end test")
 	}
-	if _, err := exec.LookPath("zsh"); err != nil {
-		t.Skip("needs zsh")
+	shell := "zsh"
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "SHELL="); ok {
+			shell = v
+		}
+	}
+	if _, err := exec.LookPath(shell); err != nil {
+		t.Skip("needs " + shell)
 	}
 	bin := build(t)
 	if home == "" {
@@ -297,6 +303,40 @@ func TestEndToEnd(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("kc didn't quit")
 	}
+}
+
+// bash can't report the line being typed: kc reads it off the screen.
+func TestEndToEndBashScripts(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("needs bash")
+	}
+	h := startKCEnv(t, 100, 24, map[string]string{
+		".bash_profile": "PS1='% '\n",
+		"package.json":  `{"scripts":{"dev":"vite","build":"tsc && vite build","test":"vitest"}}`,
+		"Makefile":      "build: ## Build it\n\t@echo made-it\ntest: ## Run the tests\n\t@echo tested\n",
+	}, []string{"SHELL=" + bash}, "")
+
+	h.typeText("npm run")
+	h.waitFor("vitest", 5*time.Second)
+	h.show("bash npm run popup")
+	h.typeText(" b")
+	h.waitGone("vitest", 3*time.Second)
+	h.waitFor("tsc && vite build", 3*time.Second)
+	h.typeText("\t")
+	h.waitFor("% npm run build", 3*time.Second)
+	h.waitGone("tsc && vite build", 3*time.Second)
+	h.typeText("\x15")
+
+	// After the screen is cleared, and by enter.
+	h.typeText("\x0c")
+	h.typeText("make ")
+	h.waitFor("Run the tests", 5*time.Second)
+	h.typeText("b")
+	h.waitGone("Run the tests", 3*time.Second)
+	h.typeText("\r")
+	h.waitFor("\nmade-it", 5*time.Second)
+	h.waitGone("Build it", 3*time.Second)
 }
 
 var _ = io.EOF

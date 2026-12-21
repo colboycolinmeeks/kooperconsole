@@ -7,6 +7,19 @@ same notes are shown in the program when you press **ctrl+] w** (What's new).
 Versions follow [semantic versioning](https://semver.org); downloads are on
 the [releases page](https://github.com/colboycolinmeeks/kooperconsole/releases).
 
+## [1.1.0](https://github.com/colboycolinmeeks/kooperconsole/releases/tag/v1.1.0) — Moonlight (2026-12-21)
+
+Script suggestions as you type, now in bash too.
+
+### Scripts
+
+- In bash, type `npm run`, `make` or any other command kc knows, and the scripts you can run appear as you type, as they already did in zsh: `↑↓` choose, `tab` completes, `enter` runs and `esc` hides the list. Your dotfiles aren't changed. In fish, `ctrl+] s` shows them.
+
+### Fixed
+
+- In bash, what your `PROMPT_COMMAND` runs before each prompt is no longer taken for a command you typed.
+- Clearing the screen, with `clear` or `ctrl+L`, no longer leaves the marks of earlier commands (`✓ 19s`, `✗ 2`) beside the new lines.
+
 ## [1.0.0](https://github.com/colboycolinmeeks/kooperconsole/releases/tag/v1.0.0) — Skylight (2026-12-14)
 
 The first public release. Kooper Console gets its own window, on macOS, Linux and Windows, with downloads for each.

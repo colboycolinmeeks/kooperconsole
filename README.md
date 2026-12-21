@@ -3,7 +3,7 @@
 # Kooper Console
 
 [![CI](https://github.com/colboycolinmeeks/kooperconsole/actions/workflows/ci.yml/badge.svg)](https://github.com/colboycolinmeeks/kooperconsole/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/colboycolinmeeks/kooperconsole/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/colboycolinmeeks/kooperconsole/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 **Kooper Console** (`kc`) is a terminal with tabs. Name, pin and
@@ -161,8 +161,10 @@ go install github.com/colboycolinmeeks/kooperconsole/cmd/kc@latest
 
 The window needs cgo on macOS and Linux (see [Building](#building)). From
 a checkout, `make app` builds Kooper Console.app for your Mac and
-`make install-app` copies it to Applications; on Linux,
-`make install-desktop` adds it to your app menu.
+`make install-app` copies it to Applications. On Linux, Chromebooks
+included, `make install-app` builds kc, copies it to `~/git/bin` (set
+`DEPLOY_DIR` for another folder) and adds it to your app menu; run it again
+to update.
 
 New tabs run your login shell: `$SHELL`, or, when an app launcher doesn't
 set it, the shell your account has (`dscl` on macOS, the password database
@@ -513,12 +515,12 @@ Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ```
 $ kc --version
-Kooper Console 1.0.0 "Skylight"
+Kooper Console 1.1.0 "Moonlight"
 A terminal with tabs, history and folders.
 
-  Version:     1.0.0
-  Release:     Skylight
-  Released:    2026-12-14
+  Version:     1.1.0
+  Release:     Moonlight
+  Released:    2026-12-21
   ...
 ```
 

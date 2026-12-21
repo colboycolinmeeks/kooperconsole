@@ -9,7 +9,8 @@ needed) and `make`. Run `make help` for every target.
 |---|---|
 | `make` / `make build` | Build `bin/kc`, stamping the build date (the version comes from `internal/version/version.go`) |
 | `make run ARGS="--theme bw"` | Build and run (the window; `ARGS=--tui` for the terminal) |
-| `make app` / `make install-app` | Build `bin/Kooper Console.app` (macOS), or copy it to /Applications |
+| `make app` | Build `bin/Kooper Console.app` (macOS) |
+| `make install-app` | Build and install the app: to /Applications on macOS; to `~/git/bin` and the app menu on Linux |
 | `make debug` | Build with debug symbols and the race detector |
 | `make test` / `make test-race` | Run the tests |
 | `make cover` | Coverage summary, plus `coverage.html` |

@@ -20,7 +20,8 @@ const (
 	EvPrompt                     // the shell is showing its prompt
 	EvCommand                    // a command started (Text)
 	EvDone                       // the command finished (Code)
-	EvBuffer                     // the line being typed (Text) and cursor (Value), zsh/fish
+	EvBuffer                     // the line being typed (Text) and cursor (Value), from zsh
+	EvTyped                      // the same, read off the screen: bash can't report it
 	EvExit                       // the shell exited (Code)
 	EvClipboard                  // the program set the clipboard with OSC 52 (Text)
 	EvHello                      // the shell integration loaded: the shell (Text), what it can do (Title)

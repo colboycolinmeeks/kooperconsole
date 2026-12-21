@@ -810,6 +810,13 @@ func (m *model) handleEvent(ev term.Event) tea.Cmd {
 			m.nextActionLine(t)
 		}
 		m.updateScripts(t)
+	case term.EvTyped:
+		// Only what's typed: unlike EvBuffer, it doesn't say that the
+		// shell's line editor is ready.
+		if t.atPrompt {
+			t.buffer, t.bufCur = ev.Text, ev.Value
+			m.updateScripts(t)
+		}
 	case term.EvClipboard:
 		m.programCopy(t, ev.Text, isCur)
 	case term.EvExit:

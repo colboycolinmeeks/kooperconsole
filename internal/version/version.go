@@ -15,7 +15,7 @@ import (
 // Version is the Kooper Console release number (semantic versioning).
 // Bump it, and add an entry at the top of Releases, for every release. The
 // Makefile reads it from this file.
-const Version = "1.0.0"
+const Version = "1.1.0"
 
 // AppName is the program's name as shown to people.
 const AppName = "Kooper Console"
@@ -40,6 +40,21 @@ type Release struct {
 
 // Releases lists every release, newest first. Releases[0] must be Version.
 var Releases = []Release{
+	{
+		Version: "1.1.0",
+		Name:    "Moonlight",
+		Date:    "2026-12-21",
+		Notes: []string{
+			"Script suggestions as you type, now in bash too.",
+			"",
+			"── Scripts ──",
+			"  • In bash, type {npm run}, {make} or any other command kc knows, and the scripts you can run appear as you type, as they already did in zsh: {↑↓} choose, {tab} completes, {enter} runs and {esc} hides the list. Your dotfiles aren't changed. In fish, {ctrl+] s} shows them.",
+			"",
+			"── Fixed ──",
+			"  • In bash, what your {PROMPT_COMMAND} runs before each prompt is no longer taken for a command you typed.",
+			"  • Clearing the screen, with {clear} or {ctrl+L}, no longer leaves the marks of earlier commands ({✓ 19s}, {✗ 2}) beside the new lines.",
+		},
+	},
 	{
 		Version: "1.0.0",
 		Name:    "Skylight",

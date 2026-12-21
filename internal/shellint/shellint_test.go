@@ -186,6 +186,39 @@ func TestBash(t *testing.T) {
 	}, "PROFILE-RAN", caps)
 }
 
+// bash marks the end of its prompt, where kc reads what's typed, even when
+// PROMPT_COMMAND sets PS1 each time; and what PROMPT_COMMAND runs isn't
+// taken for a command.
+func TestBashPromptMark(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("kc has no shell integration on Windows yet")
+	}
+	for name, pc := range map[string]string{
+		"none":   "PS1='P> '\n",
+		"string": "setps() { PS1='P> '; }\nPROMPT_COMMAND='setps; true;'\n",
+		// bash before 5.1 (macOS's) runs only the array's first element,
+		// so setps doesn't run there.
+		"array":     "PS1='P> '\nsetps() { PS1='P> '; }\nPROMPT_COMMAND=(true setps)\n",
+		"two lines": "PS1='top\\nP> '\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			out := run(t, "bash", map[string]string{".bash_profile": pc}, []string{"echo one\n", "\n", "false\n"})
+			if n := strings.Count(out, "P> \x1b]7766;n0nce;input;\a"); n < 4 {
+				t.Errorf("%d marked prompts, want 4 or more: %q", n, out)
+			}
+			var cmds []string
+			for _, s := range sequences(t, out) {
+				if s.kind == "cmd" {
+					cmds = append(cmds, s.payload)
+				}
+			}
+			if got := strings.Join(cmds, "|"); got != "echo one|false|exit" {
+				t.Errorf("commands %q", got)
+			}
+		})
+	}
+}
+
 func TestFish(t *testing.T) {
 	checkShell(t, "fish", map[string]string{
 		".config/fish/config.fish": "echo FISH-CONFIG-RAN\n",

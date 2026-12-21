@@ -68,6 +68,7 @@ type Term struct {
 	prompts             []int
 	outStart, outEnd    int
 	outStarted, outEnd2 bool
+	typed               typedLine // the line being typed, read off the screen
 	rec                 *recorder // recording the output, or nil
 	log                 *logger   // logging the output as text, or nil
 	marks               []CommandMark
@@ -225,6 +226,7 @@ func (t *Term) Feed(b []byte) {
 		t.log.output(b)
 	}
 	t.emu.Write(b)
+	t.reportTyped()
 	t.mu.Unlock()
 	if t.dirty != nil {
 		t.dirty()
@@ -257,6 +259,12 @@ func (t *Term) install() {
 		},
 		EnableMode:  func(m ansi.Mode) { t.modes[m] = true },
 		DisableMode: func(m ansi.Mode) { delete(t.modes, m) },
+	})
+	// Called before the emulator's own handler, which does the erasing.
+	t.emu.RegisterCsiHandler('J', func(params ansi.Params) bool {
+		n, _, _ := params.Param(0, 0)
+		t.eraseMarks(n)
+		return false
 	})
 	t.emu.RegisterOscHandler(KcOSC, func(data []byte) bool {
 		t.handleKc(oscArg(data))
@@ -319,8 +327,13 @@ func (t *Term) handleKc(data string) {
 				t.prompts = t.prompts[len(t.prompts)-1000:]
 			}
 		}
+		t.typed = typedLine{armed: true}
 		t.emit(Event{Kind: EvPrompt})
+	case "input":
+		// The end of the prompt, from a shell that can't send buf.
+		t.markTyped()
 	case "cmd":
+		t.typed = typedLine{}
 		t.outStart, t.outStarted, t.outEnd2 = t.cursorLine(), true, false
 		// The command was typed on the line before its output.
 		t.marks = append(t.marks, CommandMark{Line: max(0, t.outStart-1), OutStart: t.outStart, Started: time.Now()})
@@ -643,6 +656,9 @@ func (t *Term) shiftLines(n int) {
 		}
 	}
 	t.prompts = prompts
+	if t.typed.at.Line -= n; t.typed.at.Line < 0 {
+		t.typed.marked = false
+	}
 	marks := t.marks[:0]
 	for _, mk := range t.marks {
 		// A command still running keeps its mark, its output from the
@@ -677,5 +693,47 @@ func (t *Term) Unsent() []byte {
 		default:
 			return b
 		}
+	}
+}
+
+// eraseMarks keeps the prompts and commands with their lines when a
+// program is about to erase the display (ED n), as clear and ctrl+L do;
+// t.mu must be held.
+func (t *Term) eraseMarks(n int) {
+	if t.emu.IsAltScreen() {
+		return
+	}
+	switch n {
+	case 2:
+		// The emulator moves the screen into the scrollback without its
+		// blank lines, so what's below a blank line moves up.
+		sb, h := t.emu.ScrollbackLen(), t.emu.Height()
+		above := make([]int, h+1) // lines kept above each row
+		for y := 0; y < h; y++ {
+			above[y+1] = above[y]
+			if t.lineText(sb+y, 0, t.emu.Width()-1) != "" {
+				above[y+1]++
+			}
+		}
+		moved := func(line int) int {
+			if line < sb {
+				return line
+			}
+			return sb + above[min(line-sb, h)]
+		}
+		for i, p := range t.prompts {
+			t.prompts[i] = moved(p)
+		}
+		for i := range t.marks {
+			mk := &t.marks[i]
+			mk.Line, mk.OutStart, mk.OutEnd = moved(mk.Line), moved(mk.OutStart), moved(mk.OutEnd)
+		}
+		t.outStart, t.outEnd = moved(t.outStart), moved(t.outEnd)
+	case 3:
+		// The scrollback and the screen both go, and every line with
+		// them, even that of the command doing it.
+		t.shiftLines(t.emu.ScrollbackLen())
+		t.prompts, t.marks = t.prompts[:0], t.marks[:0]
+		t.outStart, t.outEnd, t.outEnd2 = 0, 0, false
 	}
 }

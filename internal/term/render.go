@@ -310,6 +310,12 @@ func (t *Term) LineText(y int) string {
 }
 
 func (t *Term) lineText(y, from, to int) string {
+	return strings.TrimRight(t.lineCells(y, from, to), " ")
+}
+
+// lineCells is the text of columns from to to of absolute line y, with its
+// trailing spaces; t.mu must be held.
+func (t *Term) lineCells(y, from, to int) string {
 	var b strings.Builder
 	for x := from; x <= to && x < t.emu.Width(); x++ {
 		c := t.cell(x, y)
@@ -323,7 +329,7 @@ func (t *Term) lineText(y, from, to int) string {
 			b.WriteString(c.Content)
 		}
 	}
-	return strings.TrimRight(b.String(), " ")
+	return b.String()
 }
 
 // Text returns the selected text: lines joined with "\n", trailing spaces
