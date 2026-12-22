@@ -54,6 +54,7 @@ type strip struct {
 	hover      int // the tab under the mouse, or -1
 	hoverClose bool
 	drag       int // the tab being dragged, or -1
+	dragID     string
 	lastClick  time.Duration
 	lastTab    int
 	pressed    pointer.Buttons
@@ -258,6 +259,28 @@ func (g *win) fit(f font.Font, px fixed.Int26_6, s string, w int) string {
 	return ""
 }
 
+// tabID names tab i for as long as it's open.
+func (g *win) tabID(i int) string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.eng.TabID(i)
+}
+
+// followTabs keeps the open menu and the drag on their tab when others
+// close or move, and ends them if it's gone.
+func (g *win) followTabs() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if s := &g.strip; s.drag >= 0 && s.dragID != "" {
+		s.drag = g.eng.TabIndex(s.dragID)
+	}
+	if mn := g.menu; mn != nil && mn.id != "" {
+		if mn.tab = g.eng.TabIndex(mn.id); mn.tab < 0 {
+			g.menu = nil
+		}
+	}
+}
+
 // tabAt is the tab at p, and whether p is on its ×; -1 for none, -2 for
 // the + button.
 func (s *strip) tabAt(p image.Point) (int, bool) {
@@ -318,19 +341,19 @@ func (g *win) handleStrip(gtx layout.Context) {
 					g.do(func(e *ui.Engine) tea.Cmd { return e.RenameTab(i) })
 				case i >= 0:
 					g.do(func(e *ui.Engine) tea.Cmd { e.SelectTab(i); return nil })
-					s.drag = i
+					s.drag, s.dragID = i, g.tabID(i)
 				}
 			case pressed.Contain(pointer.ButtonTertiary) && i >= 0:
 				g.do(func(e *ui.Engine) tea.Cmd { return e.CloseTab(i) })
 			case pressed.Contain(pointer.ButtonSecondary) && i >= 0:
 				g.do(func(e *ui.Engine) tea.Cmd { e.SelectTab(i); return nil })
-				g.menu = &tabMenu{tab: i, at: pt, sel: -1}
+				g.menu = &tabMenu{tab: i, id: g.tabID(i), at: pt, sel: -1}
 			case pressed.Contain(pointer.ButtonSecondary):
 				// The empty strip: the themes.
 				g.menu = &tabMenu{tab: -1, at: pt, sel: -1}
 			}
 		case pointer.Drag:
-			if s.drag < 0 {
+			if s.drag < 0 || s.drag >= len(s.boxes) {
 				continue
 			}
 			for j, b := range s.boxes {
@@ -352,7 +375,8 @@ func (g *win) handleStrip(gtx layout.Context) {
 // themes.
 type tabMenu struct {
 	tab     int
-	colours bool // the tab's colours, from its menu
+	id      string // the tab's, which stays when its place changes
+	colours bool   // the tab's colours, from its menu
 	at      image.Point
 	sel     int // the item under the mouse, or -1
 	r       image.Rectangle
@@ -530,7 +554,7 @@ func (g *win) handleMenu(gtx layout.Context) {
 			g.menu = nil
 			if it.key == "k" {
 				// The tab's colours, in place of its menu.
-				g.menu = &tabMenu{tab: tab, at: mn.at, sel: -1, colours: true}
+				g.menu = &tabMenu{tab: tab, id: mn.id, at: mn.at, sel: -1, colours: true}
 				g.invalidate()
 				return
 			}

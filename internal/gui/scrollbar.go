@@ -15,21 +15,24 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 
 	"github.com/colboycolinmeeks/kooperconsole/internal/ui"
 )
 
 // scrollbar is the bar at the window's right edge that shows where in
-// the scrollback the tab is, and can be dragged. Like macOS's own, it
-// shows while there's somewhere to scroll and you're scrolled back, have
-// just scrolled, or are over it; it sits in the window's margin, so it
-// never covers the text.
+// the scrollback the tab is, and can be dragged. It shows whenever there's
+// somewhere to scroll, in a margin of its own, so it never covers the text.
+// Only that of a pane with another to its right has no margin, and covers
+// the pane's last column: it shows just while you're scrolled back, have
+// just scrolled, or are over it.
 type scrollbar struct {
 	tag     int
 	info    ui.PaneInfo     // the pane, as last drawn
 	area    image.Rectangle // where it takes the mouse
 	track   image.Rectangle
 	thumb   image.Rectangle
+	inner   bool // it has no margin: see above
 	over    bool
 	drag    bool
 	grab    int       // where in the thumb it was taken, in pixels
@@ -39,6 +42,14 @@ type scrollbar struct {
 
 // scrollShowFor is how long the bar stays after the place changes.
 const scrollShowFor = 1200 * time.Millisecond
+
+// scrollMargin is the margin kept to the right of the text for the bar,
+// there or not, so the text doesn't move when it appears. scrollWide is
+// how wide the bar is.
+const (
+	scrollMargin unit.Dp = 14
+	scrollWide   unit.Dp = 9
+)
 
 // layoutScrollbar works out the bar for the pane p, in a window size
 // wide: none when there's nothing to scroll.
@@ -53,19 +64,19 @@ func (g *win) layoutScrollbar(gtx layout.Context, p ui.PaneInfo, size image.Poin
 		return
 	}
 	top := g.grid.Min.Y + p.Top*g.m.h
-	// 4dp wide, 1dp in from the edge: inside the 6dp margin there always
-	// is to the right of the text.
-	w, in := gtx.Dp(4), gtx.Dp(1)
-	right, areaLeft := size.X, max(g.grid.Max.X, size.X-gtx.Dp(12))
-	if p.Cols > 0 && p.Left+p.Cols < g.cols {
+	w, in := gtx.Dp(scrollWide), gtx.Dp(2)
+	right, areaLeft := size.X, max(g.grid.Max.X, size.X-gtx.Dp(scrollMargin))
+	sb.inner = p.Cols > 0 && p.Left+p.Cols < g.cols
+	if sb.inner {
 		// A pane of a split tab, with another to its right: the bar goes
 		// at the pane's right edge, over its last column.
+		w, in = gtx.Dp(4), gtx.Dp(1)
 		right = g.grid.Min.X + (p.Left+p.Cols)*g.m.w
 		areaLeft = right - gtx.Dp(8)
 	}
 	sb.track = image.Rect(right-w-in, top+gtx.Dp(2), right-in, top+p.Rows*g.m.h-gtx.Dp(2))
 	sb.area = image.Rect(areaLeft, top, right, top+p.Rows*g.m.h)
-	th := max(gtx.Dp(24), sb.track.Dy()*p.Rows/p.Lines)
+	th := max(gtx.Dp(32), sb.track.Dy()*p.Rows/p.Lines)
 	th = min(th, sb.track.Dy())
 	room := p.Lines - p.Rows
 	y := sb.track.Min.Y + (sb.track.Dy()-th)*(room-p.Back)/room
@@ -78,19 +89,22 @@ func (g *win) drawScrollbar(gtx layout.Context, pal palette) {
 	if sb.thumb.Empty() {
 		return
 	}
-	since := gtx.Now.Sub(sb.changed)
-	if !(sb.info.Back > 0 || sb.over || sb.drag || since < scrollShowFor) {
-		return
-	}
-	if !sb.over && !sb.drag && sb.info.Back == 0 {
+	held := sb.over || sb.drag
+	if sb.inner && !held && sb.info.Back == 0 {
+		if gtx.Now.Sub(sb.changed) >= scrollShowFor {
+			return
+		}
 		// Just scrolled back to the bottom: go when the moment's up.
 		gtx.Execute(op.InvalidateCmd{At: sb.changed.Add(scrollShowFor)})
 	}
-	r := gtx.Dp(2)
-	if sb.over || sb.drag {
+	r, thumb := sb.track.Dx()/2, float32(0.4)
+	if held {
+		thumb = 0.6
+	}
+	if !sb.inner || held {
 		fillRound(gtx.Ops, sb.track, r, mix(pal.paneBG, pal.paneFG, 0.08))
 	}
-	fillRound(gtx.Ops, sb.thumb, r, mix(pal.paneBG, pal.paneFG, 0.4))
+	fillRound(gtx.Ops, sb.thumb, r, mix(pal.paneBG, pal.paneFG, thumb))
 }
 
 // listenScrollbar takes the mouse over the bar, above the grid.

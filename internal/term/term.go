@@ -75,11 +75,17 @@ type Term struct {
 	restore             []byte // text waiting for the real size (Options.Restore)
 	held                []byte // the program's output meanwhile
 	holding             bool
+	changes             uint64 // goes up when any line may have changed
+	limit               int    // lines of scrollback kept
+	gone                int    // lines dropped before the emulator's first (lines.go)
+
+	pasting atomic.Bool // what the emulator sends now is a paste
 
 	ptmx   ptyConn // nil for a Term with no process (tests)
 	cmd    *exec.Cmd
-	out    chan []byte // bytes for the program, written in order
+	out    inputQueue // bytes for the program, written in order
 	events chan<- Event
+	evq    eventQueue // events the UI hasn't had room for
 	dirty  func()
 
 	lastOut  atomic.Int64  // when output last arrived, Unix nanoseconds
@@ -103,26 +109,25 @@ func New(o Options) *Term {
 		nonce:  o.Nonce,
 		emu:    cvt.NewEmulator(o.Cols, o.Rows),
 		modes:  map[ansi.Mode]bool{},
-		out:    make(chan []byte, 256),
+		out:    inputQueue{ready: make(chan struct{}, 1)},
 		events: o.Events,
 		dirty:  o.Dirty,
 		done:   make(chan struct{}),
 	}
-	if o.Scrollback > 0 {
-		t.emu.SetScrollbackSize(o.Scrollback)
-	}
+	t.setScrollback(o.Scrollback)
 	t.install()
 	if len(o.Restore) > 0 {
 		t.holdForRestore(o.Restore)
 	}
 	// Whatever the emulator sends back to the program (key presses,
-	// answers to queries) goes into t.out, in order.
+	// answers to queries) goes into t.out, in order. It's sent through a
+	// pipe with t.mu held, so this must always go back to reading it.
 	go func() {
 		buf := make([]byte, 4096)
 		for {
 			n, err := t.emu.Read(buf)
 			if n > 0 {
-				t.send(append([]byte(nil), buf[:n]...))
+				t.send(append([]byte(nil), buf[:n]...), !t.pasting.Load())
 			}
 			if err != nil {
 				return
@@ -155,25 +160,28 @@ func Start(o Options) (*Term, error) {
 	return t, nil
 }
 
-// send queues bytes for the program. It drops them once the Term is closed.
-func (t *Term) send(b []byte) {
-	if t.closing.Load() {
+// send queues bytes for the program, without waiting for it to read them.
+// If limited, they're dropped when too much is waiting already (see
+// maxUnread). It drops them once the Term is closed.
+func (t *Term) send(b []byte, limited bool) {
+	if t.closing.Load() || t.exited.Load() {
 		return
 	}
-	select {
-	case t.out <- b:
-	case <-t.done:
-	}
+	t.out.add(b, limited)
 }
 
 func (t *Term) writeLoop() {
 	for {
-		select {
-		case b := <-t.out:
-			if _, err := t.ptmx.Write(b); err != nil {
+		b := t.out.next()
+		if b == nil {
+			select {
+			case <-t.out.ready:
+				continue
+			case <-t.done:
 				return
 			}
-		case <-t.done:
+		}
+		if _, err := t.ptmx.Write(b); err != nil {
 			return
 		}
 	}
@@ -226,22 +234,12 @@ func (t *Term) Feed(b []byte) {
 		t.log.output(b)
 	}
 	t.emu.Write(b)
+	t.trim()
+	t.changes++
 	t.reportTyped()
 	t.mu.Unlock()
 	if t.dirty != nil {
 		t.dirty()
-	}
-}
-
-func (t *Term) emit(ev Event) {
-	if t.events == nil {
-		return
-	}
-	ev.Tab = t.id
-	ev.At = time.Now()
-	select {
-	case t.events <- ev:
-	case <-t.done:
 	}
 }
 
@@ -400,6 +398,7 @@ func (t *Term) Resize(cols, rows int) {
 	changed := cols != t.emu.Width() || rows != t.emu.Height()
 	if changed {
 		t.emu.Resize(cols, rows)
+		t.changes++
 		if t.rec != nil {
 			t.rec.resized(cols, rows)
 		}
@@ -440,7 +439,12 @@ func (t *Term) Paste(s string) {
 	s = SanitizePaste(s)
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.pasting.Store(true)
 	t.emu.Paste(s)
+	// An empty write returns once the pipe's reader is back for more: the
+	// whole paste is in t.out, and what comes next isn't part of it.
+	_, _ = t.emu.InputPipe().Write(nil)
+	t.pasting.Store(false)
 }
 
 // SanitizePaste removes ESC and the C1 control characters from s, and
@@ -466,7 +470,7 @@ func SanitizePaste(s string) string {
 // SendText writes bytes to the program as they are, as if typed.
 func (t *Term) SendText(s string) {
 	if s != "" {
-		t.send([]byte(s))
+		t.send([]byte(s), false)
 	}
 }
 
@@ -551,15 +555,22 @@ func (t *Term) Close() {
 
 // cursorLine is the cursor's absolute line; t.mu must be held.
 func (t *Term) cursorLine() int {
-	return t.sbLen() + t.emu.CursorPosition().Y
+	return t.screenTop() + t.emu.CursorPosition().Y
 }
 
 // Prompts returns the absolute lines where prompts were shown, oldest
-// first.
+// first, leaving out those on lines that are gone.
 func (t *Term) Prompts() []int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return append([]int(nil), t.prompts...)
+	top := t.top()
+	var out []int
+	for _, p := range t.prompts {
+		if p >= top {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // LastCommandOutput is the selection of what the last finished command
@@ -573,7 +584,7 @@ func (t *Term) LastCommandOutput() (Selection, bool) {
 	// The command ended with the cursor at the start of the line after its
 	// output, where the next prompt now is; nothing between means no output.
 	start, end := t.outStart, t.outEnd-1
-	if end < start {
+	if end < start || end < t.top() {
 		return Selection{}, false
 	}
 	return Selection{Start: Point{start, 0}, End: Point{end, t.emu.Width() - 1}, Active: true}, true
@@ -598,13 +609,15 @@ func (c CommandMark) Output(width int) (Selection, bool) {
 }
 
 // CommandMarks returns the commands typed on lines first to last
-// (absolute), or none on the alternate screen, where they aren't shown.
+// (absolute) that are still there, or none on the alternate screen, where
+// they aren't shown.
 func (t *Term) CommandMarks(first, last int) []CommandMark {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.emu.IsAltScreen() {
 		return nil
 	}
+	first = max(first, t.top())
 	var out []CommandMark
 	for _, mk := range t.marks {
 		if mk.Line >= first && mk.Line <= last {
@@ -630,53 +643,16 @@ var _ io.Writer = (*cvt.Emulator)(nil)
 
 // ClearScrollback forgets the lines scrolled off the top of the screen,
 // as ⌘K does in other terminals; the screen itself stays. Prompts and
-// commands on the lines forgotten are forgotten too, and the rest move up
-// with their lines (absolute lines count from the top of the scrollback).
+// commands on the lines forgotten are forgotten too.
 func (t *Term) ClearScrollback() {
 	t.mu.Lock()
-	n := t.emu.ScrollbackLen()
+	t.gone += t.emu.ScrollbackLen()
 	t.emu.ClearScrollback()
-	t.shiftLines(n)
+	t.changes++
 	t.mu.Unlock()
 	if t.dirty != nil {
 		t.dirty()
 	}
-}
-
-// shiftLines moves every mark up n lines, dropping those that go above
-// the top; t.mu must be held.
-func (t *Term) shiftLines(n int) {
-	if n <= 0 {
-		return
-	}
-	prompts := t.prompts[:0]
-	for _, p := range t.prompts {
-		if p >= n {
-			prompts = append(prompts, p-n)
-		}
-	}
-	t.prompts = prompts
-	if t.typed.at.Line -= n; t.typed.at.Line < 0 {
-		t.typed.marked = false
-	}
-	marks := t.marks[:0]
-	for _, mk := range t.marks {
-		// A command still running keeps its mark, its output from the
-		// top; a finished one goes with its line.
-		if mk.Line < n && mk.Done {
-			continue
-		}
-		mk.Line, mk.OutStart = max(0, mk.Line-n), max(0, mk.OutStart-n)
-		if mk.Done {
-			mk.OutEnd = max(0, mk.OutEnd-n)
-		}
-		marks = append(marks, mk)
-	}
-	t.marks = marks
-	if t.outEnd2 && t.outEnd-n <= 0 {
-		t.outEnd2 = false // the last output is gone
-	}
-	t.outStart, t.outEnd = max(0, t.outStart-n), max(0, t.outEnd-n)
 }
 
 // Unsent takes what was sent to a Term that has no program (as in tests),
@@ -686,14 +662,10 @@ func (t *Term) Unsent() []byte {
 		return nil
 	}
 	var b []byte
-	for {
-		select {
-		case p := <-t.out:
-			b = append(b, p...)
-		default:
-			return b
-		}
+	for p := t.out.next(); p != nil; p = t.out.next() {
+		b = append(b, p...)
 	}
+	return b
 }
 
 // eraseMarks keeps the prompts and commands with their lines when a
@@ -707,7 +679,7 @@ func (t *Term) eraseMarks(n int) {
 	case 2:
 		// The emulator moves the screen into the scrollback without its
 		// blank lines, so what's below a blank line moves up.
-		sb, h := t.emu.ScrollbackLen(), t.emu.Height()
+		sb, h := t.screenTop(), t.emu.Height()
 		above := make([]int, h+1) // lines kept above each row
 		for y := 0; y < h; y++ {
 			above[y+1] = above[y]
@@ -732,7 +704,7 @@ func (t *Term) eraseMarks(n int) {
 	case 3:
 		// The scrollback and the screen both go, and every line with
 		// them, even that of the command doing it.
-		t.shiftLines(t.emu.ScrollbackLen())
+		t.gone += t.emu.ScrollbackLen()
 		t.prompts, t.marks = t.prompts[:0], t.marks[:0]
 		t.outStart, t.outEnd, t.outEnd2 = 0, 0, false
 	}

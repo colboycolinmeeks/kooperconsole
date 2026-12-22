@@ -164,7 +164,7 @@ func Run(cfg ui.Config, opt Options) error {
 	events := make(chan term.Event, 1024)
 	cfg.Events = events
 	cfg.Dirty = g.invalidate
-	cfg.Notify = notify
+	cfg.Notify = newNotifier(showNotification).notify
 	cfg.NativeWindows = true
 	cfg.WindowSetting = g.windowSetting
 	if cfg.Copy == nil {
@@ -299,6 +299,7 @@ func (g *win) frame(gtx layout.Context) {
 	g.tabH = gtx.Dp(38)
 	g.handleKeys(gtx)
 	g.handleMenuBar()
+	g.followTabs()
 	g.handleStrip(gtx)
 	g.handleGrid(gtx)
 	g.handleScrollbar(gtx)
@@ -308,7 +309,7 @@ func (g *win) frame(gtx layout.Context) {
 	before := g.panel
 
 	pad := gtx.Dp(6)
-	cols := max(10, (size.X-2*pad)/g.m.w)
+	cols := max(10, (size.X-pad-gtx.Dp(scrollMargin))/g.m.w)
 	rows := max(3, (size.Y-g.tabH)/g.m.h)
 	g.grid = image.Rect(pad, g.tabH, pad+cols*g.m.w, g.tabH+rows*g.m.h)
 	if cols != g.cols || rows != g.rows {

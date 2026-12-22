@@ -33,11 +33,11 @@ under its own licence, reproduced in full below.
 | [github.com/rivo/uniseg](https://pkg.go.dev/github.com/rivo/uniseg) | v0.4.7 | MIT |
 | [github.com/xo/terminfo](https://pkg.go.dev/github.com/xo/terminfo) | v1.0.0 | MIT |
 | [golang.org/x/exp/shiny](https://pkg.go.dev/golang.org/x/exp/shiny) | v0.0.0-20250408133849-7e4ce0ab07d0 | BSD-3-Clause |
-| [golang.org/x/image](https://pkg.go.dev/golang.org/x/image) | v0.26.0 | BSD-3-Clause |
-| [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) | v0.48.0 | BSD-3-Clause |
-| [golang.org/x/sync](https://pkg.go.dev/golang.org/x/sync) | v0.22.0 | BSD-3-Clause |
-| [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) | v0.50.0 | BSD-3-Clause |
-| [golang.org/x/text](https://pkg.go.dev/golang.org/x/text) | v0.32.0 | BSD-3-Clause |
+| [golang.org/x/image](https://pkg.go.dev/golang.org/x/image) | v0.49.0 | BSD-3-Clause |
+| [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) | v0.65.0 | BSD-3-Clause |
+| [golang.org/x/sync](https://pkg.go.dev/golang.org/x/sync) | v0.25.0 | BSD-3-Clause |
+| [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) | v0.51.0 | BSD-3-Clause |
+| [golang.org/x/text](https://pkg.go.dev/golang.org/x/text) | v0.45.0 | BSD-3-Clause |
 
 ## charm.land/bubbletea/v2
 
@@ -1013,7 +1013,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## golang.org/x/image
 
-Version v0.26.0, BSD-3-Clause.
+Version v0.49.0, BSD-3-Clause.
 
 ```text
 Copyright 2009 The Go Authors.
@@ -1047,7 +1047,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## golang.org/x/net
 
-Version v0.48.0, BSD-3-Clause.
+Version v0.65.0, BSD-3-Clause.
 
 ```text
 Copyright 2009 The Go Authors.
@@ -1081,7 +1081,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## golang.org/x/sync
 
-Version v0.22.0, BSD-3-Clause.
+Version v0.25.0, BSD-3-Clause.
 
 ```text
 Copyright 2009 The Go Authors.
@@ -1115,7 +1115,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## golang.org/x/sys
 
-Version v0.50.0, BSD-3-Clause.
+Version v0.51.0, BSD-3-Clause.
 
 ```text
 Copyright 2009 The Go Authors.
@@ -1149,7 +1149,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## golang.org/x/text
 
-Version v0.32.0, BSD-3-Clause.
+Version v0.45.0, BSD-3-Clause.
 
 ```text
 Copyright 2009 The Go Authors.

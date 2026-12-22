@@ -15,6 +15,7 @@ needed) and `make`. Run `make help` for every target.
 | `make test` / `make test-race` | Run the tests |
 | `make cover` | Coverage summary, plus `coverage.html` |
 | `make check` | Format check, `go vet`, staticcheck and the tests with the race detector, as CI runs them |
+| `make vuln` | Look for known vulnerabilities in the dependencies and in Go itself (govulncheck, pinned in the Makefile). A CI job of its own, as one can be found without any change to kc |
 | `make fmt` / `make lint` | `gofmt`; `go vet` and staticcheck (pinned in the Makefile, fetched by `go run`) |
 | `make docs` | Regenerate `CHANGELOG.md` and `THIRD_PARTY_LICENSES.md` |
 | `make godoc` | Browse the code's doc comments as a local pkg.go.dev at http://localhost:6060 (pkgsite, pinned in the Makefile) |

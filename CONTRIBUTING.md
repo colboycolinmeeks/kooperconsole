@@ -29,6 +29,7 @@ git clone https://github.com/colboycolinmeeks/kooperconsole.git
 cd kooperconsole
 make            # builds ./bin/kc
 make check      # gofmt check, go vet, staticcheck and the tests with the race detector: what CI runs
+make vuln       # govulncheck: known vulnerabilities in the dependencies and Go; CI runs it too
 ./bin/kc
 ```
 

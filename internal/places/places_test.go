@@ -91,3 +91,38 @@ func TestTilde(t *testing.T) {
 		}
 	}
 }
+
+// Two kcs open at once: each adds its visits to the other's.
+func TestTwoStores(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	path := filepath.Join(root, "places.json")
+	a, _ := Open(path)
+	b, _ := Open(path)
+	save := func(s *Store) {
+		t.Helper()
+		if err := s.Save(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.Visit("/both", now)
+	a.Visit("/a", now)
+	save(a)
+	b.Visit("/both", now.Add(time.Hour))
+	b.Visit("/b", now)
+	save(b)
+	save(b)        // the same visits aren't added again
+	a.Forget("/b") // a hasn't seen it
+	save(a)
+	s, _ := Open(path)
+	if len(s.dirs) != 2 || s.dirs["/a"] == nil || s.dirs["/both"] == nil {
+		t.Fatalf("folders: %v", s.dirs)
+	}
+	if v := s.dirs["/both"]; v.Count != 2 || v.Last != now.Add(time.Hour).Unix() {
+		t.Errorf("/both: %+v, want 2 visits, the last an hour later", *v)
+	}
+	save(b)
+	if s, _ := Open(path); s.dirs["/b"] != nil {
+		t.Error("a folder forgotten in one kc came back from the other")
+	}
+}

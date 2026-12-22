@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -20,12 +21,43 @@ import (
 // version 2): a JSON header line, then one [seconds, "o", text] line per
 // piece of output and [seconds, "r", "COLSxROWS"] per resize.
 type recorder struct {
-	path  string
-	f     *os.File
-	w     *bufio.Writer
-	start time.Time
-	carry []byte // the end of the last output, held back: a partial character or sequence
-	err   error
+	path   string
+	f      *os.File
+	w      *bufio.Writer
+	start  time.Time
+	secret string // the tab's, left out
+	carry  []byte // the end of the last output, held back: a partial character, sequence or secret
+	err    error
+}
+
+// hiddenSecret stands for the tab's secret in logs, recordings and saved
+// screens. Programs have it as $KC_NONCE, so env, say, prints it.
+const hiddenSecret = "[KC_NONCE]"
+
+// minSecret is the shortest secret looked for: kc's are 24 characters, and
+// a shorter one, as tests use, could be part of any word.
+const minSecret = 8
+
+// hideSecret is s with hiddenSecret in place of the secret.
+func hideSecret(s, secret string) string {
+	if len(secret) < minSecret {
+		return s
+	}
+	return strings.ReplaceAll(s, secret, hiddenSecret)
+}
+
+// partialSecret is how many bytes at the end of b start the secret without
+// completing it.
+func partialSecret(b []byte, secret string) int {
+	if len(secret) < minSecret {
+		return 0
+	}
+	for n := min(len(secret)-1, len(b)); n > 0; n-- {
+		if string(b[len(b)-n:]) == secret[:n] {
+			return n
+		}
+	}
+	return 0
 }
 
 // kcSequence is kc's own escape sequence. It carries the tab's nonce, so
@@ -48,7 +80,7 @@ func (t *Term) StartRecording(path, title string, env map[string]string) error {
 	if err != nil {
 		return err
 	}
-	r := &recorder{path: path, f: f, w: bufio.NewWriter(f), start: time.Now()}
+	r := &recorder{path: path, f: f, w: bufio.NewWriter(f), start: time.Now(), secret: t.nonce}
 	header, _ := json.Marshal(map[string]any{
 		"version": 2, "width": t.emu.Width(), "height": t.emu.Height(),
 		"timestamp": r.start.Unix(), "title": title, "env": env,
@@ -68,7 +100,7 @@ func (t *Term) StopRecording() (string, error) {
 		return "", errors.New("not recording")
 	}
 	if len(r.carry) > 0 {
-		r.event("o", r.carry)
+		r.event("o", []byte(hideSecret(string(r.carry), r.secret)))
 	}
 	if err := r.w.Flush(); err != nil && r.err == nil {
 		r.err = err
@@ -101,8 +133,9 @@ func (r *recorder) output(b []byte) {
 		buf = buf[:i]
 	}
 	buf = kcSequence.ReplaceAll(buf, nil)
-	// And a character cut in two.
-	if n := partialRune(buf); n > 0 {
+	buf = []byte(hideSecret(string(buf), r.secret))
+	// And a character or the secret cut in two.
+	if n := max(partialRune(buf), partialSecret(buf, r.secret)); n > 0 {
 		r.carry = append(append([]byte(nil), buf[len(buf)-n:]...), r.carry...)
 		buf = buf[:len(buf)-n]
 	}

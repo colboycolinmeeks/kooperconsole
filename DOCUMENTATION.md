@@ -1,6 +1,6 @@
 # Kooper Console documentation
 
-This is the full guide to Kooper Console (`kc`) 1.1.0 "Moonlight": every
+This is the full guide to Kooper Console (`kc`) 1.2.0 "Starlight": every
 feature, the keys and mouse actions for each, the settings that change it,
 and where kc keeps its files. For a short introduction, and how to install
 kc on each system, see the [README](README.md#install). For building kc
@@ -192,9 +192,13 @@ the tab, as in any terminal.
   scripts, actions, layouts, themes, tab colours…) for those who'd rather look than
   remember, and the system's Services, Minimize and full screen.
 - **The scrollbar** at the right edge shows where you are in the
-  scrollback while you're scrolled back, for a moment after you scroll,
-  and when the mouse is over it. Drag it, or click its track to jump
-  there. It sits in the margin, so it never covers the text.
+  scrollback, whenever there's something to scroll back to. Drag it, or
+  click its track to jump there. It has a margin of its own, so it never
+  covers the text. In a split tab it's for the pane with the keyboard; if
+  that pane has another to its right, the bar is thinner, and shows only
+  while you're scrolled back, for a moment after you scroll, and when the
+  mouse is over it. Full-screen programs (vim, less) do their own
+  scrolling, so there's no bar for them.
 - **Links**: hold `⌘` (ctrl elsewhere) and the link under the mouse is
   underlined, whether or not the mouse moves; click to open it.
 
@@ -592,7 +596,7 @@ it took and how long ago it ran.
 
 - Commands that start with a space aren't saved, as in your shell. kc
   starts its own commands (such as the `cd` from the folders window) with
-  a space for the same reason.
+  a space for the same reason. Nor are commands longer than 256 KB.
 - The first time kc starts, it imports your shell's own history: zsh
   (plain or extended format), bash (with or without timestamps) or fish,
   from `$HISTFILE` or the shell's usual file.
@@ -605,7 +609,8 @@ it took and how long ago it ran.
   vi mode or press `esc` as Meta (`esc .` for the last argument).
 - History is kept in `history.jsonl` in the state folder, one JSON line
   per command, readable only by you. Past 60,000 lines it's rewritten with
-  the newest 50,000.
+  the newest 50,000. Every kc that's open adds to the same file; each
+  shows the others' commands once it's started again.
 
 ---
 
@@ -649,7 +654,7 @@ that. Up to 2,000 folders are remembered.
 | `esc` | close |
 
 Folders that no longer exist are left out. The list is kept in
-`places.json` in the state folder.
+`places.json` in the state folder, which every kc that's open adds to.
 
 ---
 
@@ -1172,7 +1177,9 @@ closes, so the kc you close last is the one that comes back next time.
   at (or while kc's window isn't focused). The default, 0, never does this.
 
 Programs' own notifications (OSC 9 and OSC 777) mark the tab `●` and are
-passed on, cleaned of escape sequences.
+passed on, cleaned of escape sequences: at most five in ten seconds from
+each tab, after which they only mark the tab. kc's own notifications,
+above, don't count towards that.
 
 ---
 
@@ -1190,7 +1197,8 @@ whole time. Script suggestions are paused while broadcasting.
 file; `^] R` again stops. Recordings are saved as
 `~/kc-recordings/NAME-YYYY-MM-DD-HHMMSS.cast`, where NAME is the tab's
 name. Play one with `asciinema play FILE`. `record-folder =` saves them
-elsewhere. Recordings are readable only by you.
+elsewhere. Recordings are readable only by you, and have `[KC_NONCE]` in
+place of the tab's secret if a program prints it.
 
 ---
 
@@ -1208,7 +1216,8 @@ Logging stays on, next time too, until you turn it off.
 - Full-screen programs such as vim and less aren't logged, since their
   redraws would only be noise.
 - Logs are readable only by you, and never contain kc's own messages
-  with the tab's secret.
+  with the tab's secret. If a program prints the secret (`$KC_NONCE`), as
+  `env` does, the log has `[KC_NONCE]` in its place.
 
 ---
 
@@ -1353,6 +1362,7 @@ to `~/.config` and `~/.local/state`:
 | `~/.local/state/kc/screens/` | what each tab showed, for restoring |
 | `~/.local/state/kc/history.jsonl` | command history |
 | `~/.local/state/kc/places.json` | folders for jump |
+| `~/.local/state/kc/*.jsonl.lock`, `*.json.lock` | empty files, held for a moment by the kc changing the file of that name |
 | `~/.local/state/kc/window.log` | what the detached window printed |
 | `~/.local/state/kc/running.lock` | held by every kc that's open, so a new one knows whether it's the first |
 | *cache*`/kc/integration-VERSION/` | the shell integration scripts |
@@ -1451,11 +1461,13 @@ your system. What it does on purpose:
   newline is dropped, even in shells without bracketed paste.
 - **Text from programs is cleaned.** Titles, folder names and
   notifications are stripped of escape sequences before kc shows them or
-  passes them on.
+  passes them on, and a tab's programs can show at most five notifications
+  in ten seconds.
 - **Pastes are cleaned**, so they can't end bracketed paste early and run
   commands.
 - **Your data is private.** History, sessions, screens, recordings and
-  logs are readable only by you, and never contain the tab's secret.
+  logs are readable only by you. In screens, recordings and logs, the
+  tab's secret is replaced with `[KC_NONCE]` if a program prints it whole.
 - **Broadcast only sends what you type while the footer says BROADCAST.**
 
 Report security problems privately: see [SECURITY.md](SECURITY.md).

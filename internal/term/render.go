@@ -12,9 +12,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Point is a cell in the tab's whole text: Line counts from the oldest line
-// of scrollback (0) through the screen, so a point stays on its text while
-// new output scrolls the screen.
+// Point is a cell in the tab's whole text: Line counts from the first line
+// the tab ever showed (0) through the screen, so a point stays on its text
+// while new output scrolls the screen, and while old lines are dropped.
 type Point struct{ Line, Col int }
 
 // Before reports whether p comes before q in reading order.
@@ -165,7 +165,7 @@ func (t *Term) render(scroll int, hl Highlights, look Look, cells bool, row func
 	} else {
 		f.Lines = make([]string, h)
 	}
-	first := sb - scroll // absolute line of the top row
+	first := t.screenTop() - scroll // absolute line of the top row
 	// The matches on each visible row.
 	rows := make([][]lineMark, h)
 	for i, m := range hl.Matches {
@@ -188,22 +188,12 @@ func (t *Term) render(scroll int, hl Highlights, look Look, cells bool, row func
 	return f
 }
 
-// sbLen is the number of scrollback lines in view: none on the alternate
-// screen, where full-screen programs draw.
-func (t *Term) sbLen() int {
-	if t.emu.IsAltScreen() {
-		return 0
-	}
-	return t.emu.ScrollbackLen()
-}
-
 // cell returns the cell at column x of absolute line y, or nil.
 func (t *Term) cell(x, y int) *uv.Cell {
-	sb := t.sbLen()
-	if y < sb {
-		return t.emu.ScrollbackCellAt(x, y)
+	if top := t.screenTop(); y >= top {
+		return t.emu.CellAt(x, y-top)
 	}
-	return t.emu.CellAt(x, y-sb)
+	return t.emu.ScrollbackCellAt(x, y-t.gone)
 }
 
 // lineMark is a highlight on one line, from column From to To inclusive.
@@ -342,6 +332,9 @@ func (t *Term) Text(sel Selection) string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	w := t.emu.Width()
+	if top := t.top(); s.Start.Line < top {
+		s.Start = Point{top, 0} // what's above is gone
+	}
 	var lines []string
 	for y := s.Start.Line; y <= s.End.Line; y++ {
 		from, to := 0, w-1
@@ -361,8 +354,7 @@ func (t *Term) Text(sel Selection) string {
 func (t *Term) TopLine(scroll int) int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	sb := t.sbLen()
-	return sb - max(0, min(scroll, sb))
+	return t.screenTop() - max(0, min(scroll, t.sbLen()))
 }
 
 // ScrollbackLines is how many lines can be scrolled back.
@@ -377,7 +369,7 @@ func (t *Term) CursorLine() Point {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	p := t.emu.CursorPosition()
-	return Point{Line: t.sbLen() + p.Y, Col: p.X}
+	return Point{Line: t.screenTop() + p.Y, Col: p.X}
 }
 
 // wordChars are the characters, besides letters and digits, that a
@@ -422,40 +414,14 @@ func (t *Term) Screen() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var lines []string
-	sb := t.sbLen()
+	top := t.screenTop()
 	for y := 0; y < t.emu.Height(); y++ {
-		lines = append(lines, t.lineText(sb+y, 0, t.emu.Width()-1))
+		lines = append(lines, t.lineText(top+y, 0, t.emu.Width()-1))
 	}
 	return strings.Join(lines, "\n")
 }
 
 var _ = cvt.CursorBlock
-
-// Search finds every place q occurs in the scrollback and on the screen,
-// oldest first. It ignores case unless q has a capital letter in it, as
-// less and vim's smartcase do. Matches don't run across lines.
-func (t *Term) Search(q string) []Selection {
-	if q == "" {
-		return nil
-	}
-	fold := strings.ToLower(q) == q
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	var out []Selection
-	for line := 0; line < t.sbLen()+t.emu.Height(); line++ {
-		lt := t.indexLine(line, fold)
-		for i := 0; i <= len(lt.text)-len(q); {
-			j := strings.Index(lt.text[i:], q)
-			if j < 0 {
-				break
-			}
-			i += j
-			out = append(out, lt.sel(line, i, i+len(q)))
-			i += len(q)
-		}
-	}
-	return out
-}
 
 // Find returns the stretches of lines first to last (absolute, inclusive)
 // that find picks out of each line's text: it returns [start, end) byte
@@ -463,7 +429,7 @@ func (t *Term) Search(q string) []Selection {
 func (t *Term) Find(first, last int, find func(string) [][]int) []Selection {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	first, last = max(0, first), min(last, t.sbLen()+t.emu.Height()-1)
+	first, last = max(t.top(), first), min(last, t.screenTop()+t.emu.Height()-1)
 	var out []Selection
 	for line := first; line <= last; line++ {
 		lt := t.indexLine(line, false)

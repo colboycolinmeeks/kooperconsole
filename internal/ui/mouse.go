@@ -13,7 +13,7 @@ import (
 )
 
 // dragState is a tab being dragged to a new place.
-type dragState struct{ index int }
+type dragState struct{ id string }
 
 // clickState tells double and triple clicks from single ones.
 type clickState struct {
@@ -166,9 +166,9 @@ func (m *model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 		}
 	case tea.MouseMotionMsg:
 		if m.drag != nil {
-			if j := m.tabAt(mo.X); j >= 0 && j != m.drag.index {
-				m.moveTabTo(m.drag.index, j)
-				m.drag.index = j
+			_, i := m.tabByID(m.drag.id)
+			if j := m.tabAt(mo.X); i >= 0 && j >= 0 && j != i {
+				m.moveTabTo(i, j)
 			}
 			return nil
 		}
@@ -273,7 +273,7 @@ func (m *model) clickTabBar(mo tea.Mouse) tea.Cmd {
 		if m.countClick(mo.X, 0) == 2 {
 			return m.actRename()
 		}
-		m.drag = &dragState{index: i}
+		m.drag = &dragState{id: m.tabs[i].id}
 	}
 	return nil
 }

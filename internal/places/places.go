@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/colboycolinmeeks/kooperconsole/internal/filelock"
 )
 
 // Entry is a file or folder in a listing.
@@ -65,11 +67,14 @@ type visit struct {
 	Last  int64   `json:"t"`
 }
 
-// Store remembers the folders you go to.
+// Store remembers the folders you go to. Several kcs may be open, sharing
+// the file: Save adds what's changed here to what's in the file by then.
 type Store struct {
-	mu   sync.Mutex
-	path string
-	dirs map[string]*visit
+	mu     sync.Mutex
+	path   string
+	dirs   map[string]*visit
+	recent map[string]*visit // visits since the last Save
+	forgot map[string]bool   // folders forgotten since then
 }
 
 // MaxPlaces caps the folders remembered: past it, the lowest scores go.
@@ -77,19 +82,30 @@ const MaxPlaces = 2000
 
 // Open reads places.json; a missing file is an empty store.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, dirs: map[string]*visit{}}
+	dirs, err := read(path)
+	return &Store{path: path, dirs: dirs, recent: map[string]*visit{}, forgot: map[string]bool{}}, err
+}
+
+// read is the folders in the file at path, none if there's no such file.
+func read(path string) (map[string]*visit, error) {
+	dirs := map[string]*visit{}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
+		return dirs, nil
 	}
 	if err != nil {
-		return s, err
+		return dirs, err
 	}
-	err = json.Unmarshal(b, &s.dirs)
-	if s.dirs == nil {
-		s.dirs = map[string]*visit{}
+	err = json.Unmarshal(b, &dirs)
+	for d, v := range dirs {
+		if v == nil {
+			delete(dirs, d)
+		}
 	}
-	return s, err
+	if dirs == nil {
+		dirs = map[string]*visit{}
+	}
+	return dirs, err
 }
 
 // Visit counts a visit to dir.
@@ -99,16 +115,22 @@ func (s *Store) Visit(dir string, now time.Time) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := s.dirs[dir]
-	if v == nil {
-		v = &visit{}
-		s.dirs[dir] = v
-	}
-	v.Count++
-	v.Last = now.Unix()
+	add(s.dirs, dir, visit{1, now.Unix()})
+	add(s.recent, dir, visit{1, now.Unix()})
 	if len(s.dirs) > MaxPlaces {
 		s.trim(now)
 	}
+}
+
+// add adds visits to dir to those in dirs.
+func add(dirs map[string]*visit, dir string, more visit) {
+	v := dirs[dir]
+	if v == nil {
+		v = &visit{}
+		dirs[dir] = v
+	}
+	v.Count += more.Count
+	v.Last = max(v.Last, more.Last)
 }
 
 func (s *Store) trim(now time.Time) {
@@ -140,22 +162,45 @@ func score(v *visit, now time.Time) float64 {
 	return v.Count / 4
 }
 
-// Save writes places.json.
+// Save writes places.json: what's in it now, which another kc may have
+// changed, with the visits and the folders forgotten here since last time.
 func (s *Store) Save() error {
 	s.mu.Lock()
-	b, err := json.Marshal(s.dirs)
-	s.mu.Unlock()
-	if err != nil || s.path == "" {
+	defer s.mu.Unlock()
+	if s.path == "" {
+		return nil
+	}
+	unlock, err := filelock.Lock(s.path)
+	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+	defer unlock()
+	if dirs, err := read(s.path); err == nil { // else it's damaged: write ours
+		for d := range s.forgot {
+			delete(dirs, d)
+		}
+		for d, v := range s.recent {
+			add(dirs, d, *v)
+		}
+		s.dirs = dirs
+		if len(s.dirs) > MaxPlaces {
+			s.trim(time.Now())
+		}
+	}
+	b, err := json.Marshal(s.dirs)
+	if err != nil {
 		return err
 	}
 	tmp := s.path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path)
+	if err := os.Rename(tmp, s.path); err != nil {
+		return err
+	}
+	clear(s.recent)
+	clear(s.forgot)
+	return nil
 }
 
 // Forget removes dir.
@@ -163,6 +208,8 @@ func (s *Store) Forget(dir string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.dirs, dir)
+	delete(s.recent, dir)
+	s.forgot[dir] = true
 }
 
 // Query returns the folders matching filter, best first. Every word of

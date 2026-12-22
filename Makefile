@@ -165,6 +165,15 @@ STATICCHECK ?= honnef.co/go/tools/cmd/staticcheck@v0.8.2
 lint: vet ## Run go vet and staticcheck (pinned; see staticcheck.conf)
 	GOTOOLCHAIN=$$($(GO) env GOVERSION) $(GO) run $(STATICCHECK) ./...
 
+# govulncheck, pinned and built like staticcheck, looks up what kc calls in
+# Go's vulnerability database. It isn't part of check: it needs the network,
+# and can start failing without any change here.
+GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+.PHONY: vuln
+vuln: ## Look for known vulnerabilities in the dependencies and Go (govulncheck, pinned)
+	GOTOOLCHAIN=$$($(GO) env GOVERSION) $(GO) run $(GOVULNCHECK) ./...
+
 .PHONY: tidy
 tidy: ## Tidy go.mod / go.sum
 	$(GO) mod tidy

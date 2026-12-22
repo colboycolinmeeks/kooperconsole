@@ -123,6 +123,21 @@ func (e *Engine) TabColourOf(i int) string {
 	return ""
 }
 
+// TabID names tab i for as long as it's open, whatever its place; "" if
+// there's no such tab.
+func (e *Engine) TabID(i int) string {
+	if i < 0 || i >= len(e.m.tabs) {
+		return ""
+	}
+	return e.m.tabs[i].id
+}
+
+// TabIndex is the place of the tab named id now, or -1 if it's gone.
+func (e *Engine) TabIndex(id string) int {
+	_, i := e.m.tabByID(id)
+	return i
+}
+
 // SelectTab makes tab i current.
 func (e *Engine) SelectTab(i int) { e.m.selectTab(i) }
 

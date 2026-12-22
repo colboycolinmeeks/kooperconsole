@@ -47,6 +47,18 @@ jobs:
       - name: Build kc with its window
         run: make build && ./bin/kc --version
 
+  # Known vulnerabilities in what kc calls, in its dependencies or in Go
+  # (make vuln). macOS needs no packages installed to build the window.
+  vuln:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: make vuln
+        run: make vuln
+
   # Every release platform builds (the window only where cgo can be used,
   # as make release does).
   cross:

@@ -11,12 +11,16 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/colboycolinmeeks/kooperconsole/internal/filelock"
 )
 
 // Entry is one command run.
@@ -38,7 +42,20 @@ const (
 	Keep = 50000
 )
 
+// maxCmd is the longest command recorded, in bytes: one longer is a paste
+// gone wrong, or data. It's left out, not cut short, which could make it
+// do something else when run again. maxLine is the longest line read back:
+// room for any command up to maxCmd, written as JSON.
+const (
+	maxCmd  = 256 << 10
+	maxLine = 2 << 20
+)
+
 // Store is the history file and its entries in memory, oldest first.
+//
+// Several kcs may be open, sharing the file. Each adds to it, and one that
+// has to write it anew (Remove, Import, or past Max) starts from what's in
+// the file by then, not from its own memory, all with the file locked.
 type Store struct {
 	mu      sync.Mutex
 	path    string
@@ -48,31 +65,51 @@ type Store struct {
 // Open reads the history file. A missing file is an empty history; lines
 // that can't be read are skipped.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path}
+	entries, err := read(path)
+	return &Store{path: path, entries: entries}, err
+}
+
+// read is the entries in the file at path, none if there's no such file.
+func read(path string) ([]Entry, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
+		return nil, nil
 	}
 	if err != nil {
-		return s, err
+		return nil, err
 	}
 	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 1<<20)
-	for sc.Scan() {
+	var entries []Entry
+	r := bufio.NewReaderSize(f, 64*1024)
+	var line []byte
+	long := false // the line is past maxLine: skip to its end
+	for {
+		part, err := r.ReadSlice('\n')
+		if long = long || len(line)+len(part) > maxLine; !long {
+			line = append(line, part...)
+		}
+		if err == bufio.ErrBufferFull {
+			continue
+		}
 		var e Entry
-		if json.Unmarshal(sc.Bytes(), &e) == nil && e.Cmd != "" {
-			s.entries = append(s.entries, e)
+		if !long && json.Unmarshal(line, &e) == nil && e.Cmd != "" {
+			entries = append(entries, e)
+		}
+		line, long = line[:0], false
+		if err == io.EOF {
+			return entries, nil
+		}
+		if err != nil {
+			return entries, err
 		}
 	}
-	return s, sc.Err()
 }
 
 // Recordable reports whether cmd goes into history: not blank, and not
 // starting with a space (the shells' "ignore space" convention, also used
-// by kc for the commands it types itself).
+// by kc for the commands it types itself), nor longer than maxCmd.
 func Recordable(cmd string) bool {
-	return strings.TrimSpace(cmd) != "" && !strings.HasPrefix(cmd, " ")
+	return strings.TrimSpace(cmd) != "" && !strings.HasPrefix(cmd, " ") && len(cmd) <= maxCmd
 }
 
 // Add records an entry and appends it to the file.
@@ -87,10 +124,23 @@ func (s *Store) Add(e Entry) error {
 	if s.path == "" {
 		return nil
 	}
-	if len(s.entries) > Max {
-		s.entries = append([]Entry(nil), s.entries[len(s.entries)-Keep:]...)
-		return s.rewrite()
+	// Even without the lock it's added: at worst it's lost, if another kc
+	// is writing the file anew just now.
+	unlock, err := filelock.Lock(s.path)
+	if err == nil {
+		defer unlock()
 	}
+	if err := s.appendFile(e); err != nil {
+		return err
+	}
+	if len(s.entries) > Max && err == nil {
+		return s.rewrite(func(es []Entry) []Entry { return es })
+	}
+	return nil
+}
+
+// appendFile adds e to the end of the file.
+func (s *Store) appendFile(e Entry) error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return err
 	}
@@ -106,53 +156,76 @@ func (s *Store) Add(e Entry) error {
 	return err
 }
 
-func (s *Store) rewrite() error {
+// rewrite changes the entries in the file with change, keeps the newest if
+// there are too many, and writes it anew; they become the ones in memory
+// too. If the file can't be read whole it's left alone. The file must be
+// locked.
+func (s *Store) rewrite(change func([]Entry) []Entry) error {
+	entries, err := read(s.path)
+	if err != nil {
+		return err
+	}
+	entries = newest(change(entries))
 	var buf bytes.Buffer
-	for _, e := range s.entries {
+	for _, e := range entries {
 		b, _ := json.Marshal(e)
 		buf.Write(b)
 		buf.WriteByte('\n')
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-		return err
 	}
 	tmp := s.path + ".tmp"
 	if err := os.WriteFile(tmp, buf.Bytes(), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path)
+	if err := os.Rename(tmp, s.path); err != nil {
+		return err
+	}
+	s.entries = entries
+	return nil
+}
+
+// newest is entries, or the newest Keep of them if there are more than Max.
+func newest(entries []Entry) []Entry {
+	if len(entries) > Max {
+		return append([]Entry(nil), entries[len(entries)-Keep:]...)
+	}
+	return entries
+}
+
+// change applies change to the entries, in the file and in memory.
+func (s *Store) change(change func([]Entry) []Entry) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.path == "" {
+		s.entries = newest(change(s.entries))
+		return nil
+	}
+	unlock, err := filelock.Lock(s.path)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return s.rewrite(change)
 }
 
 // Remove deletes every entry for cmd.
 func (s *Store) Remove(cmd string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := s.entries[:0]
-	for _, e := range s.entries {
-		if e.Cmd != cmd {
-			out = append(out, e)
-		}
-	}
-	s.entries = out
-	if s.path == "" {
-		return nil
-	}
-	return s.rewrite()
+	return s.change(func(entries []Entry) []Entry {
+		return slices.DeleteFunc(entries, func(e Entry) bool { return e.Cmd == cmd })
+	})
 }
 
 // Import adds entries from the shell's own history, before kc's own (they
 // are older), and saves them.
 func (s *Store) Import(entries []Entry) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.entries = append(append([]Entry(nil), entries...), s.entries...)
-	if len(s.entries) > Max {
-		s.entries = s.entries[len(s.entries)-Keep:]
-	}
-	if s.path == "" {
-		return nil
-	}
-	return s.rewrite()
+	return s.change(func(own []Entry) []Entry {
+		var out []Entry
+		for _, e := range entries {
+			if len(e.Cmd) <= maxCmd {
+				out = append(out, e)
+			}
+		}
+		return append(out, own...)
+	})
 }
 
 // Len is the number of entries.

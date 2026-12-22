@@ -3,7 +3,7 @@
 # Kooper Console
 
 [![CI](https://github.com/colboycolinmeeks/kooperconsole/actions/workflows/ci.yml/badge.svg)](https://github.com/colboycolinmeeks/kooperconsole/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/colboycolinmeeks/kooperconsole/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.2.0-blue)](https://github.com/colboycolinmeeks/kooperconsole/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 **Kooper Console** (`kc`) is a terminal with tabs. Name, pin and
@@ -503,8 +503,9 @@ your system. A few things it does on purpose:
 - Pastes are cleaned of escape sequences, so pasted text can't end
   bracketed paste early and run commands.
 - kc's history (`~/.local/state/kc/history.jsonl`), recordings and logs
-  are readable only by you, and they never contain kc's own messages with
-  the tab's secret.
+  are readable only by you. Recordings and logs never contain kc's own
+  messages with the tab's secret, and if a program prints the secret, as
+  `env` does, they show `[KC_NONCE]` instead.
 - Broadcast only sends what you type while the footer says BROADCAST.
 
 Report security problems privately: see [SECURITY.md](SECURITY.md).
@@ -515,12 +516,12 @@ Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ```
 $ kc --version
-Kooper Console 1.1.0 "Moonlight"
+Kooper Console 1.2.0 "Starlight"
 A terminal with tabs, history and folders.
 
-  Version:     1.1.0
-  Release:     Moonlight
-  Released:    2026-12-21
+  Version:     1.2.0
+  Release:     Starlight
+  Released:    2026-12-22
   ...
 ```
 
@@ -541,6 +542,7 @@ make            # build bin/kc
 make run        # build and run
 make app        # build Kooper Console.app (macOS)
 make check      # gofmt check, vet, staticcheck, tests with the race detector (what CI runs)
+make vuln       # known vulnerabilities in the dependencies and Go itself (govulncheck; CI runs it too)
 make install    # install kc into $GOBIN or $GOPATH/bin
 make package    # release archives, SHA256SUMS and release notes in dist/
 make docs       # regenerate CHANGELOG.md and THIRD_PARTY_LICENSES.md

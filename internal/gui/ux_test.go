@@ -99,7 +99,7 @@ func TestScrollbar(t *testing.T) {
 	for i := 0; i < 300; i++ {
 		tm.Feed([]byte("line\r\n"))
 	}
-	g.draw(t, r, 900, 500)
+	img := g.draw(t, r, 900, 500)
 	sb := &g.sbar
 	if sb.thumb.Empty() || sb.thumb.Min.X < g.grid.Max.X {
 		t.Fatalf("thumb %v: none, or over the text (which ends at %d)", sb.thumb, g.grid.Max.X)
@@ -109,16 +109,22 @@ func TestScrollbar(t *testing.T) {
 		t.Errorf("at the bottom, the thumb is at %v in %v", sb.thumb, sb.track)
 	}
 
-	// Scrolled back, it shows, higher up.
+	// It shows without being scrolled or pointed at.
+	bg := paletteFor(g.eng.Theme()).paneBG
+	if inked(img, sb.thumb, bg) == 0 || inked(img, sb.track, bg) == 0 {
+		t.Error("at the bottom, the scrollbar isn't drawn")
+	}
+
+	// Scrolled back, the thumb is higher up.
 	g.mu.Lock()
 	g.eng.ScrollTo(room / 2)
 	g.mu.Unlock()
-	img := g.draw(t, r, 900, 500)
+	img = g.draw(t, r, 900, 500)
 	mid := (sb.track.Min.Y + sb.track.Max.Y) / 2
 	if sb.thumb.Min.Y > mid || sb.thumb.Max.Y < mid {
 		t.Errorf("half way back, the thumb is at %v in %v", sb.thumb, sb.track)
 	}
-	if inked(img, sb.thumb, paletteFor(g.eng.Theme()).paneBG) == 0 {
+	if inked(img, sb.thumb, bg) == 0 {
 		t.Error("scrolled back, the thumb isn't drawn")
 	}
 

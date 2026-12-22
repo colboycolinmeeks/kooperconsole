@@ -19,6 +19,7 @@ import (
 type logger struct {
 	path    string
 	f       *os.File
+	secret  string // the tab's, left out
 	line    []rune
 	col     int
 	alt     bool
@@ -52,7 +53,7 @@ func (t *Term) StartLog(path string) error {
 	if err != nil {
 		return err
 	}
-	t.log = &logger{path: path, f: f}
+	t.log = &logger{path: path, f: f, secret: t.nonce}
 	return nil
 }
 
@@ -84,7 +85,9 @@ func (t *Term) Logging() string {
 	return t.log.path
 }
 
+// write writes whole lines, so a secret on one is never cut in two.
 func (l *logger) write(s string) {
+	s = hideSecret(s, l.secret)
 	if _, err := l.f.WriteString(s); err != nil && l.err == nil {
 		l.err = err
 	}

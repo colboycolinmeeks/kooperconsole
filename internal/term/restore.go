@@ -33,12 +33,12 @@ func (t *Term) Snapshot(maxLines int, cutPrompt bool) string {
 	end := n
 	if !t.emu.IsAltScreen() {
 		end = n + t.emu.CursorPosition().Y + 1
-		if p := len(t.prompts); cutPrompt && p > 0 && t.prompts[p-1] >= 0 && t.prompts[p-1] < end {
-			end = t.prompts[p-1]
+		if p := len(t.prompts); cutPrompt && p > 0 && t.prompts[p-1] >= t.gone && t.prompts[p-1]-t.gone < end {
+			end = t.prompts[p-1] - t.gone
 		}
 	}
 	var lines []string
-	for y := max(0, end-max(0, maxLines)); y < end; y++ {
+	for y := max(0, n-t.limit, end-max(0, maxLines)); y < end; y++ {
 		var line uv.Line
 		if y < n {
 			line = sb.Line(y)
@@ -59,7 +59,7 @@ func (t *Term) Snapshot(maxLines int, cutPrompt bool) string {
 	for len(lines) > 0 && lines[0] == "" {
 		lines = lines[1:]
 	}
-	return strings.Join(lines, "\r\n")
+	return hideSecret(strings.Join(lines, "\r\n"), t.nonce)
 }
 
 // renderTrimmed renders a line with its colours, without the blank cells at
@@ -95,6 +95,8 @@ func (t *Term) placeRestore() {
 	}
 	t.holding = false
 	t.emu.Write(t.restore)
+	t.trim()
+	t.changes++
 	held := t.held
 	t.restore, t.held = nil, nil
 	t.mu.Unlock()

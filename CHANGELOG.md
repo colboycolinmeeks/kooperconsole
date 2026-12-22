@@ -7,6 +7,32 @@ same notes are shown in the program when you press **ctrl+] w** (What's new).
 Versions follow [semantic versioning](https://semver.org); downloads are on
 the [releases page](https://github.com/colboycolinmeeks/kooperconsole/releases).
 
+## [1.2.0](https://github.com/colboycolinmeeks/kooperconsole/releases/tag/v1.2.0) — Starlight (2026-12-22)
+
+kc no longer freezes, loses history or misplaces its marks, however much a program prints.
+
+### The window
+
+- The scrollbar at the right of a tab is wider, and always there once there's something to scroll back to, so you can go straight to an earlier part of a long conversation: drag it, or click anywhere on its track.
+
+### Fixed
+
+- Output full of bells, title changes or random bytes (such as `cat` on a binary file) no longer freezes kc. Nor does a big paste into a program that isn't reading.
+- Once a tab's scrollback is full, the marks beside commands (`✓ 19s`, `✗ 2`), jumping between prompts, copying the last output, selections and search matches all stay on the right lines.
+- Two kcs open at once no longer erase each other's history or jump folders. Close any older kc first: it doesn't know to take turns.
+- A very long command no longer hides the history after it. Commands longer than 256 KB aren't saved.
+- Answering yes to `Close the tab?` closes the tab it asked about, even if another closed meanwhile. In the window, a tab's menu and dragging stay with their tab too.
+
+### Faster
+
+- Search runs in the background in a long scrollback, so typing in it stays quick.
+
+### Safety
+
+- Programs in a tab can show at most five notifications in ten seconds; after that they only mark the tab. kc's own always show.
+- If a program prints the tab's secret, as `env` does, logs, recordings and saved screens have `[KC_NONCE]` in its place.
+- Built with Go 1.27.5 and newer libraries, which fix known vulnerabilities.
+
 ## [1.1.0](https://github.com/colboycolinmeeks/kooperconsole/releases/tag/v1.1.0) — Moonlight (2026-12-21)
 
 Script suggestions as you type, now in bash too.

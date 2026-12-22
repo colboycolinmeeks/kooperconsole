@@ -354,15 +354,27 @@ func (m *model) closeWholeTab() tea.Cmd {
 		m.flash("This tab is pinned: ctrl+] p unpins it first", true)
 		return nil
 	}
-	i := m.active
 	if p := m.busyPane(h); p != nil {
+		panes := panesOf(h)
 		m.confirm = &confirmState{
 			question: fmt.Sprintf("Close the tab? %s is still running in it.", cmp.Or(p.fgName, p.cmd)),
-			yes:      func(m *model) tea.Cmd { return m.closeTab(i, false) },
+			yes:      func(m *model) tea.Cmd { return m.closeTabOf(panes...) },
 		}
 		return nil
 	}
-	return m.closeTab(i, false)
+	return m.closeTab(m.active, false)
+}
+
+// closeTabOf closes the tab that has any of panes in it, wherever it is
+// now: while you were asked, other tabs may have closed or moved, and so
+// may the tab's first pane. If they've all gone it closes nothing.
+func (m *model) closeTabOf(panes ...*tab) tea.Cmd {
+	for _, p := range panes {
+		if h, i := m.hostOf(p); h != nil {
+			return m.closeTab(i, false)
+		}
+	}
+	return nil
 }
 
 // endPane stops what pane p had going and closes its terminal.

@@ -336,7 +336,7 @@ func TestClearScrollback(t *testing.T) {
 		t.Errorf("the screen changed:\n%s\nwas\n%s", tm.Screen(), screen)
 	}
 	marks := tm.CommandMarks(0, 1000)
-	if len(marks) != 1 || marks[0].Line != before[1].Line-sb || marks[0].Exit != 0 {
+	if len(marks) != 1 || marks[0].Line != before[1].Line || marks[0].Exit != 0 {
 		t.Errorf("marks after clearing: %+v (before: %+v, %d lines cleared)", marks, before, sb)
 	}
 	if got := tm.LineText(marks[0].Line); got != "$ new" {

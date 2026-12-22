@@ -87,6 +87,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case animMsg:
 		m.animating = false
 		m.scrollSelection()
+	case searchMsg:
+		m.searchFound(msg)
 	case folderMsg:
 		m.folderLoaded(msg)
 	case tea.KeyPressMsg:

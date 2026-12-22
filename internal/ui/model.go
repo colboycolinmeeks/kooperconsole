@@ -176,6 +176,7 @@ type tab struct {
 	attention bool
 	badge     int         // 0 none, 1 done, 2 failed
 	titles    []time.Time // when the title changed, the last few times
+	notes     []time.Time // when its programs' last few notifications were passed on
 
 	scroll    int
 	sel       term.Selection
@@ -715,6 +716,9 @@ func (m *model) handleEvent(ev term.Event) tea.Cmd {
 		if !isCur || !m.focused {
 			t.attention = true
 		}
+		if !t.mayNotify(ev.At) {
+			return nil
+		}
 		return m.passNotification(t, ev)
 	case term.EvProgress:
 		if ev.Code == 0 {
@@ -891,8 +895,29 @@ func (m *model) finishedNotification(t *tab, code int, failed bool) tea.Cmd {
 	return tea.Batch(tea.Raw("\a"), m.passNotification(t, term.Event{Title: what, Text: text}))
 }
 
-// passNotification sends a program's desktop notification on to the host
-// terminal, naming the tab, so Ghostty still shows it.
+// The programs in a tab may show maxNotes notifications in any notesFor.
+const (
+	maxNotes = 5
+	notesFor = 10 * time.Second
+)
+
+// mayNotify reports whether a notification a program in the tab sent at
+// now may be passed on, and counts it if so. The rest only mark the tab:
+// output alone (a file you cat) can ask for any number of them. kc's own
+// notifications don't count, so a program can't use up their room.
+func (t *tab) mayNotify(now time.Time) bool {
+	if len(t.notes) >= maxNotes {
+		if now.Sub(t.notes[0]) < notesFor {
+			return false
+		}
+		t.notes = t.notes[1:]
+	}
+	t.notes = append(t.notes, now)
+	return true
+}
+
+// passNotification sends a desktop notification, a program's or kc's own,
+// on to the host terminal, naming the tab, so Ghostty still shows it.
 func (m *model) passNotification(t *tab, ev term.Event) tea.Cmd {
 	title := "kc · " + m.tabLabel(t)
 	if ev.Title != "" {

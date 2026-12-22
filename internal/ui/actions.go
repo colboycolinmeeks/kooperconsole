@@ -106,10 +106,9 @@ func (m *model) actClose() tea.Cmd {
 		if what == "" {
 			what = t.cmd
 		}
-		i := m.active
 		m.confirm = &confirmState{
 			question: fmt.Sprintf("Close the tab? %s is still running in it.", what),
-			yes:      func(m *model) tea.Cmd { return m.closeTab(i, false) },
+			yes:      func(m *model) tea.Cmd { return m.closeTabOf(t) },
 		}
 		return nil
 	}
@@ -422,14 +421,13 @@ func (m *model) jumpPrompt(d int) {
 			}
 		}
 	}
-	sb := t.term.ScrollbackLines()
 	if target < 0 {
 		if d > 0 {
 			t.scroll = 0
 		}
 		return
 	}
-	t.scroll = max(0, min(sb, sb-target))
+	t.scroll = max(0, min(t.term.ScrollbackLines(), t.term.TopLine(0)-target))
 }
 
 // request asks the tab's shell, through the integration, to change its
