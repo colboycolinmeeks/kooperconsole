@@ -23,6 +23,10 @@ const KcOSC = 7766
 // types it: there's no such key.
 const RequestKey = "\x1b[9919~"
 
+// RequestKeyF12 is the same for PowerShell, whose integration says "f12" in
+// its hello: it only knows keys that exist, so it's F12 and then k.
+const RequestKeyF12 = "\x1b[24~k"
+
 // parseKc parses the data of a kc OSC (after "7766;"). ok is false when the
 // nonce is wrong or the sequence is malformed.
 func parseKc(data, nonce string) (kind, payload string, ok bool) {

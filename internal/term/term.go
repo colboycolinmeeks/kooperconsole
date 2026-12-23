@@ -68,6 +68,7 @@ type Term struct {
 	prompts             []int
 	outStart, outEnd    int
 	outStarted, outEnd2 bool
+	sem                 semantic  // prompt marks from shells other than kc's own (semantic.go)
 	typed               typedLine // the line being typed, read off the screen
 	rec                 *recorder // recording the output, or nil
 	log                 *logger   // logging the output as text, or nil
@@ -268,6 +269,10 @@ func (t *Term) install() {
 		t.handleKc(oscArg(data))
 		return true
 	})
+	t.emu.RegisterOscHandler(133, func(data []byte) bool {
+		t.handleSemantic(oscArg(data))
+		return true
+	})
 	t.emu.RegisterOscHandler(7501, func(data []byte) bool {
 		if st, ok := ParseProgramStatus(oscArg(data)); ok {
 			t.emit(Event{Kind: EvStatus, Status: st})
@@ -315,16 +320,12 @@ func (t *Term) handleKc(data string) {
 			t.emit(Event{Kind: EvCwd, Text: s})
 		}
 	case "hello":
+		t.sem.kc = true
 		shell, caps, _ := cutString(payload)
 		t.emit(Event{Kind: EvHello, Text: shell, Title: caps})
 	case "prompt":
-		line := t.cursorLine()
-		if n := len(t.prompts); n == 0 || t.prompts[n-1] != line {
-			t.prompts = append(t.prompts, line)
-			if len(t.prompts) > 2000 {
-				t.prompts = t.prompts[len(t.prompts)-1000:]
-			}
-		}
+		t.sem = semantic{kc: true}
+		t.addPrompt(t.cursorLine())
 		t.typed = typedLine{armed: true}
 		t.emit(Event{Kind: EvPrompt})
 	case "input":
@@ -333,15 +334,16 @@ func (t *Term) handleKc(data string) {
 	case "cmd":
 		t.typed = typedLine{}
 		t.outStart, t.outStarted, t.outEnd2 = t.cursorLine(), true, false
-		// The command was typed on the line before its output.
-		t.marks = append(t.marks, CommandMark{Line: max(0, t.outStart-1), OutStart: t.outStart, Started: time.Now()})
-		if len(t.marks) > 2000 {
-			t.marks = t.marks[len(t.marks)-1000:]
-		}
+		t.sem = semantic{kc: true, running: true, start: t.outStart}
+		t.addMark(CommandMark{OutStart: t.outStart, Started: time.Now()})
 		if s, ok := decodeB64(payload); ok {
 			t.emit(Event{Kind: EvCommand, Text: s})
 		}
 	case "done":
+		if t.sem.inner {
+			t.outStart = t.sem.start // not that of a command inside this one
+		}
+		t.sem = semantic{kc: true}
 		if t.outStarted {
 			t.outEnd, t.outEnd2 = t.cursorLine(), true
 		}
@@ -349,8 +351,7 @@ func (t *Term) handleKc(data string) {
 		if err != nil {
 			code = 0
 		}
-		if n := len(t.marks); n > 0 && !t.marks[n-1].Done {
-			mk := &t.marks[n-1]
+		if mk := t.openMark(false); mk != nil {
 			mk.Done, mk.Exit, mk.OutEnd, mk.Ended = true, code, t.cursorLine(), time.Now()
 		}
 		t.emit(Event{Kind: EvDone, Code: code})
@@ -598,6 +599,8 @@ type CommandMark struct {
 	Started, Ended   time.Time
 	Exit             int
 	Done             bool
+	NoExit           bool // the shell didn't say how it ended
+	inner            bool // from OSC 133, not kc's integration
 }
 
 // Output is the selection of the command's output, if it printed any.
@@ -701,11 +704,13 @@ func (t *Term) eraseMarks(n int) {
 			mk.Line, mk.OutStart, mk.OutEnd = moved(mk.Line), moved(mk.OutStart), moved(mk.OutEnd)
 		}
 		t.outStart, t.outEnd = moved(t.outStart), moved(t.outEnd)
+		t.sem.start = moved(t.sem.start)
 	case 3:
 		// The scrollback and the screen both go, and every line with
 		// them, even that of the command doing it.
 		t.gone += t.emu.ScrollbackLen()
 		t.prompts, t.marks = t.prompts[:0], t.marks[:0]
 		t.outStart, t.outEnd, t.outEnd2 = 0, 0, false
+		t.sem.start = 0
 	}
 }

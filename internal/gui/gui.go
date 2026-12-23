@@ -32,6 +32,7 @@ import (
 
 	"github.com/colboycolinmeeks/kooperconsole/internal/term"
 	"github.com/colboycolinmeeks/kooperconsole/internal/ui"
+	"github.com/colboycolinmeeks/kooperconsole/internal/weblink"
 )
 
 // Available reports whether this kc was built with its window.
@@ -67,15 +68,27 @@ func emojiFont() string {
 	return "Noto Color Emoji"
 }
 
+// symbolFont is a typeface the system has with the symbols that typefaces
+// for code often lack, such as the ⎇ before kc's git branch.
+func symbolFont() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "Apple Symbols"
+	case "windows":
+		return "Segoe UI Symbol"
+	}
+	return "DejaVu Sans"
+}
+
 // fontList is the terminal's typefaces: the ones asked for, then the
-// system's emoji, then Go Mono, built in, for anything else.
+// system's emoji and symbols, then Go Mono, built in, for anything else.
 func fontList(want string) string {
 	if strings.TrimSpace(want) == "" {
 		want = DefaultFont()
 	}
 	var out []string
 	seen := map[string]bool{}
-	for _, f := range append(strings.Split(want, ","), emojiFont(), "Go Mono") {
+	for _, f := range append(strings.Split(want, ","), emojiFont(), symbolFont(), "Go Mono") {
 		f = strings.TrimSpace(f)
 		if f != "" && !seen[strings.ToLower(f)] {
 			seen[strings.ToLower(f)] = true
@@ -133,7 +146,7 @@ type win struct {
 	access   accessState        // what screen readers were last told
 	fonts    fontQueue          // font settings changed, waiting for a frame
 	hover    *link              // the link under the mouse, while ⌘ (ctrl) is held
-	openLink func(string) error // opens a link: openURL, but not in tests
+	openLink func(string) error // opens a link: weblink.Open, but not in tests
 
 	native   nativeWin // the system's window: its title, size and place
 	stateDir string    // where the window's size is kept, where the system doesn't
@@ -150,7 +163,7 @@ func Run(cfg ui.Config, opt Options) error {
 	// The name Linux desktops match the window to its .desktop file by
 	// (Wayland's app_id, X11's WM_CLASS).
 	app.ID = AppID
-	g := &win{w: new(app.Window), focused: true, prefix: cfg.Prefix, stateDir: cfg.Dirs.State, openLink: openURL}
+	g := &win{w: new(app.Window), focused: true, prefix: cfg.Prefix, stateDir: cfg.Dirs.State, openLink: weblink.Open}
 	g.strip.hover, g.strip.drag = -1, -1
 	g.baseSize = opt.FontSize
 	if g.baseSize <= 0 {

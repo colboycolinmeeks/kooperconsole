@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -276,8 +277,8 @@ func (s *Store) Query(filter string, scope Scope) []Entry {
 
 // ReadShellHistory reads a shell's history file: zsh (plain or extended,
 // ": START:DURATION;CMD"), bash (with or without "#TIME" lines) or fish
-// ("- cmd: …" / "  when: …"). Multi-line zsh commands (lines ending in \)
-// are joined.
+// ("- cmd: …" / "  when: …"), or PowerShell ("pwsh", plain). Multi-line
+// commands of zsh (lines ending in \) and PowerShell (in `) are joined.
 func ReadShellHistory(path, kind string) ([]Entry, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -327,6 +328,10 @@ func ReadShellHistory(path, kind string) ([]Entry, error) {
 					l = cmd
 				}
 			}
+			for kind == "pwsh" && strings.HasSuffix(l, "`") && i+1 < len(lines) {
+				i++
+				l = l[:len(l)-1] + "\n" + lines[i]
+			}
 			for kind == "zsh" && strings.HasSuffix(l, `\`) && i+1 < len(lines) {
 				i++
 				l = l[:len(l)-1] + "\n" + lines[i]
@@ -374,6 +379,17 @@ func ShellHistoryFile(kind, home, histfile string) string {
 			dir = filepath.Join(home, ".local", "share")
 		}
 		return filepath.Join(dir, "fish", "fish_history")
+	case "pwsh":
+		// PSReadLine's: Windows PowerShell and PowerShell 7 share it.
+		const name = "ConsoleHost_history.txt"
+		if runtime.GOOS == "windows" {
+			return filepath.Join(os.Getenv("APPDATA"), "Microsoft", "Windows", "PowerShell", "PSReadLine", name)
+		}
+		dir := os.Getenv("XDG_DATA_HOME")
+		if dir == "" {
+			dir = filepath.Join(home, ".local", "share")
+		}
+		return filepath.Join(dir, "powershell", "PSReadLine", name)
 	}
 	return ""
 }

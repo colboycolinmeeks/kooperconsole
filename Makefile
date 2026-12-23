@@ -203,6 +203,8 @@ deploy: ## Copy bin/kc to $(DEPLOY_DIR) (default ~/git/bin); run make build firs
 	install -m 0755 $(BIN_DIR)/$(BINARY)$(EXE) $(DEPLOY_DIR)/$(BINARY)$(EXE)
 	@echo "deployed $(BINARY) to $(DEPLOY_DIR)"
 
+# kc.exe is signed if the WINDOWS_SIGN_* variables name a certificate (see
+# scripts/windows-sign.sh).
 .PHONY: release
 release: ## Cross-compile for all PLATFORMS into ./dist
 	@mkdir -p $(DIST_DIR)
@@ -212,6 +214,7 @@ release: ## Cross-compile for all PLATFORMS into ./dist
 		echo "  $$out"; \
 		cgo=0; if [ $$os = $(HOST_OS) ] && { [ $$os = darwin ] || [ $$arch = $(HOST_ARCH) ]; }; then cgo=1; fi; \
 		CGO_ENABLED=$$cgo GOOS=$$os GOARCH=$$arch $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $$out $(PKG) || exit 1; \
+		if [ $$os = windows ] && [ -n "$$WINDOWS_SIGN_STORETYPE" ]; then ./scripts/windows-sign.sh $$out || exit 1; fi; \
 	done
 
 # Files shipped in every release archive next to the binary.
@@ -237,6 +240,15 @@ package: clean-dist release release-notes ## Build release archives, SHA256SUMS 
 release-notes: ## Write the notes for this version to dist/RELEASE_NOTES.md
 	@mkdir -p $(DIST_DIR)
 	$(GO) run $(PKG) --release-notes $(VERSION) > $(DIST_DIR)/RELEASE_NOTES.md
+
+.PHONY: screenshots
+screenshots: ## Redraw the README's screenshot and the social preview in docs/images (needs zsh, git and npm)
+	@mkdir -p docs/images
+	KC_SCREENSHOTS="$(CURDIR)/docs/images" $(GO) test $(GOFLAGS) -count=1 -run '^TestScreenshots$$' ./internal/gui
+
+.PHONY: packages
+packages: ## After publishing a release: update the Homebrew cask and winget manifest from its SHA256SUMS
+	./scripts/packages.sh $(VERSION)
 
 .PHONY: clean-dist
 clean-dist:

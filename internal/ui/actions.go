@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"unicode/utf8"
 
@@ -377,7 +378,7 @@ func (m *model) actCopyOutput() tea.Cmd {
 	}
 	sel, ok := t.term.LastCommandOutput()
 	if !ok {
-		m.flash("No command output to copy: kc needs its shell integration for this", true)
+		m.flash("No command output to copy: kc needs its shell integration, or a shell that marks its prompts (OSC 133)", true)
 		return nil
 	}
 	text := strings.TrimRight(t.term.Text(sel), "\n")
@@ -389,7 +390,11 @@ func (m *model) actCopyOutput() tea.Cmd {
 		m.flash("Can't copy: "+err.Error(), true)
 		return nil
 	}
-	m.flash("Copied the output of "+t.lastCmd+": "+describeText(text), false)
+	of := t.lastCmd
+	if of == "" || t.running {
+		of = "the last command" // one inside this, such as ssh: kc doesn't know its name
+	}
+	m.flash("Copied the output of "+of+": "+describeText(text), false)
 	return nil
 }
 
@@ -401,7 +406,7 @@ func (m *model) jumpPrompt(d int) {
 	}
 	marks := t.term.Prompts()
 	if len(marks) == 0 {
-		m.flash("No prompts to jump to: kc needs its shell integration for this", true)
+		m.flash("No prompts to jump to: kc needs its shell integration, or a shell that marks its prompts (OSC 133)", true)
 		return
 	}
 	top := t.term.TopLine(t.scroll)
@@ -440,7 +445,11 @@ func (m *model) request(t *tab, action, text string) bool {
 		return false
 	}
 	t.scroll = 0
-	t.term.SendText(term.RequestKey)
+	if strings.Contains(t.caps, "f12") {
+		t.term.SendText(term.RequestKeyF12)
+	} else {
+		t.term.SendText(term.RequestKey)
+	}
 	return true
 }
 
@@ -464,9 +473,19 @@ func (m *model) cd(t *tab, dir string) {
 		t.term.SendText(cmdClearLine + cmdCd(dir) + "\r")
 		return
 	}
-	line := " cd " + m.cdArg(dir)
-	if !m.request(t, "line", line) {
-		// \x15 clears the line in bash and zsh.
+	m.runLine(t, " cd "+m.cdArg(dir))
+}
+
+// runLine runs line in the shell at the tab's prompt, in place of what's
+// typed there.
+func (m *model) runLine(t *tab, line string) {
+	switch {
+	case m.request(t, "line", line):
+	case m.cmdShell(), m.powerShell() && runtime.GOOS == "windows":
+		t.term.SendText(cmdClearLine + line)
+	default:
+		// \x15 clears the line in bash and zsh, and in PowerShell except
+		// on Windows.
 		t.term.SendText("\x15" + line)
 	}
 	t.term.SendText("\r")
@@ -485,16 +504,26 @@ func cmdCd(dir string) string { return "cd /d " + textutil.CmdQuote(dir) }
 // cmdShell reports whether tabs run the Windows Command Prompt.
 func (m *model) cmdShell() bool { return shellint.IsCmd(m.cfg.Shell) }
 
+// powerShell reports whether tabs run PowerShell.
+func (m *model) powerShell() bool { return shellint.Kind(m.cfg.Shell) == "pwsh" }
+
 // quote quotes s for the tabs' shell.
 func (m *model) quote(s string) string {
 	if m.cmdShell() {
 		return textutil.CmdQuote(s)
+	}
+	if m.powerShell() {
+		return textutil.PowerShellQuote(s)
 	}
 	return textutil.ShellQuote(s)
 }
 
 // cdArg quotes dir for cd, writing the home folder as ~.
 func (m *model) cdArg(dir string) string {
+	if m.powerShell() {
+		// Without -LiteralPath, [ ] in a folder's name are a pattern.
+		return "-LiteralPath " + textutil.PowerShellQuote(dir)
+	}
 	for _, home := range []string{m.cfg.Home, m.homeReal} {
 		if home == "" {
 			continue
@@ -624,7 +653,7 @@ func (m *model) actClearScrollback() tea.Cmd {
 		m.search = nil
 	}
 	switch t.shell {
-	case "zsh", "bash", "fish":
+	case "zsh", "bash", "fish", "pwsh", "powershell":
 		if t.atPrompt && !t.running && !t.exited && !t.term.Modes().AltScreen {
 			t.term.SendText("\x0c")
 		}

@@ -171,3 +171,102 @@ func TestSecondKcStartsFresh(t *testing.T) {
 		t.Errorf("theme: %q", third.chosenTheme)
 	}
 }
+
+// autosave lets d go by on m's clock and saves the screens, as a tick
+// does, running the save in the background to its end.
+func autosave(t *testing.T, m *model, now *time.Time, d time.Duration) bool {
+	t.Helper()
+	*now = now.Add(d)
+	m.now = *now
+	cmd := m.autosaveScreens()
+	if cmd == nil {
+		return false
+	}
+	m.Update(cmd())
+	return true
+}
+
+// TestScreensSurviveACrash: what tabs show is kept while kc runs, so it
+// comes back though kc never closed cleanly.
+func TestScreensSurviveACrash(t *testing.T) {
+	home := t.TempDir()
+	m := restartModel(t, home, "all", true, home)
+	t.Cleanup(func() { Shutdown(m) })
+	now := clock
+	m.cfg.Now = func() time.Time { return now }
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
+	m.Update(tickMsg(now))
+	files := func() int {
+		ents, _ := os.ReadDir(session.ScreensDir(m.cfg.Dirs.State))
+		return len(ents)
+	}
+
+	first := m.cur()
+	first.term.Feed([]byte("before the crash\r\n"))
+	if autosave(t, m, &now, time.Second) {
+		t.Error("it's too soon to save")
+	}
+	if !autosave(t, m, &now, saveScreensEvery) || files() != 1 {
+		t.Fatalf("the screen should be kept: %d files", files())
+	}
+	if autosave(t, m, &now, saveScreensEvery) {
+		t.Error("nothing changed: nothing to save")
+	}
+
+	// No Shutdown: kc crashed here.
+	again := restartModel(t, home, "all", true, "")
+	again.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
+	if got := again.cur().term.Screen(); !strings.Contains(got, "before the crash") {
+		t.Errorf("after a crash:\n%s", got)
+	}
+
+	// Another kc that closes removes the files it doesn't know: they're
+	// made again, though nothing changed here.
+	os.RemoveAll(session.ScreensDir(m.cfg.Dirs.State))
+	if !autosave(t, m, &now, saveScreensEvery) || files() != 1 {
+		t.Errorf("the file should be made again: %d files", files())
+	}
+
+	// A file kc doesn't know may be another kc's: it stays.
+	other := m.screenFile("0123456789abcdef")
+	if err := session.WriteAtomic(other, []byte("another kc's")); err != nil {
+		t.Fatal(err)
+	}
+	// A tab that closed leaves nothing behind, nor does one that's cleared.
+	if _, err := m.openTab(home, "", false, 1); err != nil {
+		t.Fatal(err)
+	}
+	m.cur().term.Feed([]byte("a secret\r\n"))
+	autosave(t, m, &now, saveScreensEvery)
+	if files() != 3 {
+		t.Fatalf("two tabs and another kc's: %d files", files())
+	}
+	m.closeTab(1, true)
+	first.term.Feed([]byte("\x1b[H\x1b[2J\x1b[3J"))
+	first.term.ClearScrollback()
+	autosave(t, m, &now, saveScreensEvery)
+	if _, err := os.Stat(other); err != nil || files() != 1 || first.screenKey != "" {
+		t.Errorf("only the other kc's file should be left: %v, %d files, key %q", err, files(), first.screenKey)
+	}
+}
+
+// TestAutosaveStopsAtShutdown: a save still under way when kc closes
+// doesn't write over what closing kept.
+func TestAutosaveStopsAtShutdown(t *testing.T) {
+	home := t.TempDir()
+	m := restartModel(t, home, "all", true, home)
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
+	m.cur().term.Feed([]byte("hello\r\n"))
+	m.Update(tickMsg(clock))
+	m.now = clock.Add(saveScreensEvery)
+	cmd := m.autosaveScreens()
+	if cmd == nil {
+		t.Fatal("there's a screen to save")
+	}
+	Shutdown(m)
+	cmd()
+	ents, _ := os.ReadDir(session.ScreensDir(m.cfg.Dirs.State))
+	if len(ents) != 1 || ents[0].Name() != m.tabs[0].screenKey+".txt" {
+		t.Errorf("only what closing kept should be there: %v, key %q", ents, m.tabs[0].screenKey)
+	}
+}

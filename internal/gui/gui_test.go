@@ -431,10 +431,10 @@ func TestPlaceInCells(t *testing.T) {
 
 func TestFontList(t *testing.T) {
 	e := emojiFont()
-	if got := fontList("Fira Code"); got != "Fira Code, "+e+", Go Mono" {
+	if got := fontList("Fira Code"); got != "Fira Code, "+e+", "+symbolFont()+", Go Mono" {
 		t.Errorf("fontList(Fira Code) = %q", got)
 	}
-	if got := fontList("go mono, Fira Code"); got != "Fira Code, "+e+", go mono" {
+	if got := fontList("go mono, Fira Code"); got != "Fira Code, "+e+", "+symbolFont()+", go mono" {
 		t.Errorf("Go Mono goes last: %q", got)
 	}
 	if got := fontList(""); !strings.HasPrefix(got, strings.Split(DefaultFont(), ",")[0]) || !strings.Contains(got, e) {

@@ -21,7 +21,7 @@ type markHit struct {
 // markWorthShowing: a failure, or a command that took a second or more.
 // Quick successes, most commands, stay unmarked.
 func markWorthShowing(mk term.CommandMark) bool {
-	return mk.Done && (mk.Exit != 0 || mk.Ended.Sub(mk.Started) >= time.Second)
+	return mk.Done && !mk.NoExit && (mk.Exit != 0 || mk.Ended.Sub(mk.Started) >= time.Second)
 }
 
 // drawMarks puts ✓ or ✗ and how long it took at the right of each

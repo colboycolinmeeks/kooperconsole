@@ -338,17 +338,10 @@ func (m *model) editActions(t *tab) {
 	m.editFile(t, file)
 }
 
-// editFile puts "$EDITOR FILE" (or vi, or notepad) on the tab's command
+// editFile puts the editor's command for file on the tab's command
 // line.
 func (m *model) editFile(t *tab, file string) {
-	editor := os.Getenv("EDITOR")
-	if editor == "" {
-		editor = "vi"
-		if m.cmdShell() {
-			editor = "notepad"
-		}
-	}
-	m.insert(t, editor+" "+m.quote(file), false)
+	m.insert(t, m.editor()+" "+m.quote(file), false)
 	m.selectTab(m.indexOf(t))
 }
 

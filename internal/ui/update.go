@@ -74,7 +74,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		m.readStatusFiles()
-		cmds = append(cmds, m.watchAgents())
+		cmds = append(cmds, m.watchAgents(), m.autosaveScreens())
 		if m.clipWait != nil && m.now.Sub(m.clipAt) >= clipEvery {
 			text := *m.clipWait
 			m.clipWait = nil
@@ -87,6 +87,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case animMsg:
 		m.animating = false
 		m.scrollSelection()
+	case screensMsg:
+		m.screensSaved(msg)
 	case searchMsg:
 		m.searchFound(msg)
 	case folderMsg:

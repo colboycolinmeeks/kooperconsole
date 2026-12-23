@@ -225,6 +225,18 @@ func TestFish(t *testing.T) {
 	}, "FISH-CONFIG-RAN", "request,cut")
 }
 
+func TestKind(t *testing.T) {
+	for shell, want := range map[string]string{
+		"/bin/zsh": "zsh", "-bash": "bash", "fish": "fish", "/bin/sh": "", "": "",
+		`C:\Program Files\PowerShell\7\pwsh.exe`: "pwsh", "PowerShell.exe": "pwsh", "/usr/local/bin/pwsh": "pwsh",
+		`C:\Windows\System32\cmd.exe`: "",
+	} {
+		if got := Kind(shell); got != want {
+			t.Errorf("Kind(%q) = %q, want %q", shell, got, want)
+		}
+	}
+}
+
 func TestPrepare(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("kc has no shell integration on Windows yet")

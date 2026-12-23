@@ -62,7 +62,7 @@ func actionList() []action {
 		{"Z", nil, "zoom: let the pane fill the tab (or stop)", "zoom pane", groupPanes, (*model).actZoomPane},
 
 		{"/", nil, "search the scrollback", "search", groupFind, (*model).actSearch},
-		{"space", nil, "hints: copy or paste a URL, path or hash", "hints", groupFind, (*model).actHints},
+		{"space", nil, "hints: copy, paste or open what's shown", "hints", groupFind, (*model).actHints},
 		{"y", []string{"ctrl+shift+c", "super+c"}, "copy the selection", "copy", groupFind, (*model).actCopy},
 		{"X", []string{"ctrl+shift+x", "super+x"}, "cut the selection from the command line", "cut", groupFind, (*model).actCut},
 		{"v", []string{"ctrl+shift+v", "super+v"}, "paste the clipboard", "paste", groupFind, (*model).actPaste},

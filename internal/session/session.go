@@ -19,7 +19,7 @@ type Tab struct {
 	Folder string `json:"folder,omitempty"`
 	Colour string `json:"colour,omitempty"`
 	// Screen names the file in the screens folder (ScreensDir) that holds
-	// what the tab showed when kc closed.
+	// what the tab showed when kc closed, or last saved it.
 	Screen string `json:"screen,omitempty"`
 	// Panes are the tab's panes, when it's split.
 	Panes *Pane `json:"panes,omitempty"`

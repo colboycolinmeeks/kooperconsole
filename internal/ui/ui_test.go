@@ -1127,7 +1127,7 @@ func TestClearScrollbackAction(t *testing.T) {
 	for _, c := range []struct {
 		shell   string
 		running bool
-	}{{"zsh", true}, {"", false}, {"pwsh", false}} {
+	}{{"zsh", true}, {"", false}, {"nu", false}} {
 		tb.shell, tb.running = c.shell, c.running
 		press(m, "ctrl+]", "K")
 		if got := tb.term.Unsent(); len(got) != 0 {

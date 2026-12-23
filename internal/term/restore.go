@@ -14,6 +14,9 @@ import (
 // size before putting the text in anyway.
 const restoreWait = 3 * time.Second
 
+// snapshotChunk is how many lines Snapshot reads at a time.
+const snapshotChunk = 500
+
 // Snapshot returns up to maxLines of the scrollback and the screen, oldest
 // first, with their colours, as text to give a later Term's
 // Options.Restore. Blank lines at either end are left out. With cutPrompt,
@@ -22,7 +25,35 @@ const restoreWait = 3 * time.Second
 // On the alternate screen (a full-screen program), only the scrollback is
 // kept: the screen is the program's, and the main screen under it can't
 // be read.
+//
+// It lets go of the terminal every snapshotChunk lines, so a long one
+// doesn't hold up the screen. If output comes meanwhile, the text may be a
+// mix of before and after: Changes says whether it did.
 func (t *Term) Snapshot(maxLines int, cutPrompt bool) string {
+	first, end := t.snapshotRange(maxLines, cutPrompt)
+	var lines []string
+	for y := first; y < end; y += snapshotChunk {
+		lines = t.snapshotLines(lines, y, min(end, y+snapshotChunk))
+	}
+	for len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	for len(lines) > 0 && lines[0] == "" {
+		lines = lines[1:]
+	}
+	return hideSecret(strings.Join(lines, "\r\n"), t.nonce)
+}
+
+// Changes goes up whenever what the Term shows may have changed.
+func (t *Term) Changes() uint64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.changes
+}
+
+// snapshotRange is the lines a Snapshot takes, by their lasting numbers
+// (lines.go): from first up to end.
+func (t *Term) snapshotRange(maxLines int, cutPrompt bool) (first, end int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	sb := t.emu.Scrollback()
@@ -30,15 +61,31 @@ func (t *Term) Snapshot(maxLines int, cutPrompt bool) string {
 	if sb != nil {
 		n = sb.Len()
 	}
-	end := n
+	end = n
 	if !t.emu.IsAltScreen() {
 		end = n + t.emu.CursorPosition().Y + 1
 		if p := len(t.prompts); cutPrompt && p > 0 && t.prompts[p-1] >= t.gone && t.prompts[p-1]-t.gone < end {
 			end = t.prompts[p-1] - t.gone
 		}
 	}
-	var lines []string
-	for y := max(0, n-t.limit, end-max(0, maxLines)); y < end; y++ {
+	return t.gone + max(0, n-t.limit, end-max(0, maxLines)), t.gone + end
+}
+
+// snapshotLines adds the lines numbered first up to end to lines, but for
+// any that have gone since the range was worked out.
+func (t *Term) snapshotLines(lines []string, first, end int) []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	sb := t.emu.Scrollback()
+	n := 0
+	if sb != nil {
+		n = sb.Len()
+	}
+	last := n
+	if !t.emu.IsAltScreen() {
+		last += t.emu.Height()
+	}
+	for y := max(0, first-t.gone); y < min(last, end-t.gone); y++ {
 		var line uv.Line
 		if y < n {
 			line = sb.Line(y)
@@ -53,13 +100,7 @@ func (t *Term) Snapshot(maxLines int, cutPrompt bool) string {
 		}
 		lines = append(lines, renderTrimmed(line))
 	}
-	for len(lines) > 0 && lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	for len(lines) > 0 && lines[0] == "" {
-		lines = lines[1:]
-	}
-	return hideSecret(strings.Join(lines, "\r\n"), t.nonce)
+	return lines
 }
 
 // renderTrimmed renders a line with its colours, without the blank cells at

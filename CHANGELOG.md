@@ -15,12 +15,22 @@ kc no longer freezes, loses history or misplaces its marks, however much a progr
 
 - The scrollbar at the right of a tab is wider, and always there once there's something to scroll back to, so you can go straight to an earlier part of a long conversation: drag it, or click anywhere on its track.
 
+### New
+
+- Open what's on screen: `ctrl+] space`, then `space` and a label, opens a URL in your browser, or a file such as `src/app.ts:42` in your editor at that line. The new `editor` setting says which editor, if it isn't `$EDITOR`.
+- Marks beside commands, jumping between prompts and copying the last output now work over ssh, and in any shell that marks its prompts itself (OSC 133), as fish and Starship can.
+- PowerShell has kc's shell integration, on Windows and elsewhere: history, folders, script suggestions, marks and the rest. Set `shell = pwsh`, or `powershell` for the one Windows comes with.
+- On macOS, kc can be installed and updated with Homebrew: see the README.
+
 ### Fixed
 
 - Output full of bells, title changes or random bytes (such as `cat` on a binary file) no longer freezes kc. Nor does a big paste into a program that isn't reading.
 - Once a tab's scrollback is full, the marks beside commands (`✓ 19s`, `✗ 2`), jumping between prompts, copying the last output, selections and search matches all stay on the right lines.
 - Two kcs open at once no longer erase each other's history or jump folders. Close any older kc first: it doesn't know to take turns.
 - A very long command no longer hides the history after it. Commands longer than 256 KB aren't saved.
+- If kc crashes or is force quit, your tabs come back with what they were showing: it's now kept every 30 seconds, not only when kc closes.
+- A command typed with a space before it, which kc leaves out of the history, no longer gets the time of the command before it, which could mark or notify a quick one as a long one.
+- In the window, the `⎇` before the git branch, and other symbols the terminal's font lacks, no longer show as an empty box.
 - Answering yes to `Close the tab?` closes the tab it asked about, even if another closed meanwhile. In the window, a tab's menu and dragging stay with their tab too.
 
 ### Faster

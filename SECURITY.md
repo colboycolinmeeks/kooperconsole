@@ -62,6 +62,9 @@ These are documented in the README and are not vulnerabilities:
 - **Notifications** from programs (OSC 9 and 777) are passed to your
   terminal, or shown on your desktop, cleaned of escape sequences and at
   most five in ten seconds from each tab.
+- **Prompt marks** (OSC 133) can be printed by any program, so it can put
+  false `✓`/`✗` marks and prompts in its own output, or change what "copy
+  last output" takes. They do nothing else.
 - **`kc status`** can be run by anything in a tab, to set that tab's icon.
 - **Actions** (`~/.config/kc/actions`) and a project's **`.kc` file** are
   commands typed into the shell when you choose them. A `.kc` file comes

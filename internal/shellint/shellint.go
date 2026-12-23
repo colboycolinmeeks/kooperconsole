@@ -1,10 +1,11 @@
 // Copyright 2026 Colin Meeks
 // SPDX-License-Identifier: Apache-2.0
 
-// Package shellint holds kc's shell integration scripts (zsh, bash, fish)
+// Package shellint holds kc's shell integration scripts (zsh, bash, fish,
+// PowerShell)
 // and says how to start each shell so that it loads them without anyone
 // editing their dotfiles: ZDOTDIR for zsh, --rcfile for bash, XDG_DATA_DIRS
-// for fish, as Ghostty and VS Code do.
+// for fish, -Command for PowerShell, as Ghostty and VS Code do.
 package shellint
 
 import (
@@ -20,7 +21,8 @@ import (
 var scripts embed.FS
 
 // Kind is the shell kc knows how to integrate with: "zsh", "bash", "fish",
-// or "" for any other.
+// "pwsh" (PowerShell, also Windows's own powershell.exe), or "" for any
+// other. The path may use / or \.
 func Kind(shell string) string {
 	switch strings.TrimPrefix(filepath.Base(shell), "-") {
 	case "zsh":
@@ -29,6 +31,11 @@ func Kind(shell string) string {
 		return "bash"
 	case "fish":
 		return "fish"
+	}
+	name := strings.ToLower(shell[strings.LastIndexAny(shell, `/\`)+1:])
+	switch strings.TrimSuffix(strings.TrimPrefix(name, "-"), ".exe") {
+	case "pwsh", "pwsh-preview", "powershell":
+		return "pwsh"
 	}
 	return ""
 }
@@ -75,9 +82,10 @@ func Install(dir string) (string, error) {
 // Script returns the integration script for a shell, for
 // `kc integration SHELL`.
 func Script(kind string) (string, error) {
-	name := map[string]string{"zsh": "scripts/kc.zsh", "bash": "scripts/kc.bash", "fish": "scripts/fish/vendor_conf.d/kc.fish"}[kind]
+	name := map[string]string{"zsh": "scripts/kc.zsh", "bash": "scripts/kc.bash", "fish": "scripts/fish/vendor_conf.d/kc.fish",
+		"pwsh": "scripts/kc.ps1", "powershell": "scripts/kc.ps1"}[kind]
 	if name == "" {
-		return "", fmt.Errorf("no integration for %q (have: zsh, bash, fish)", kind)
+		return "", fmt.Errorf("no integration for %q (have: zsh, bash, fish, pwsh)", kind)
 	}
 	b, err := scripts.ReadFile(name)
 	return string(b), err
@@ -89,6 +97,10 @@ type Launch struct {
 	Arg0 string   // the name the shell sees: "-zsh" makes a login shell
 	Env  []string
 }
+
+// pwshLoad has PowerShell load kc's script. It has no double quotes, which
+// Windows command lines make hard to pass.
+const pwshLoad = ". ([scriptblock]::Create([IO.File]::ReadAllText([IO.Path]::Combine($env:KC_INTEGRATION, 'kc.ps1'))))"
 
 // Prepare returns how to start shell (a path) as a login shell, with the
 // integration in dir loaded when integrate is true. env is the environment
@@ -116,6 +128,10 @@ func Prepare(shell, dir string, integrate bool, env []string) Launch {
 		l.Arg0 = base
 		l.Argv = []string{shell, "--rcfile", filepath.Join(dir, "bashrc"), "-i"}
 		l.Env = setEnv(l.Env, "KC_BASH_LOGIN", "1")
+	case "pwsh":
+		// After your profile. The script is read and run as text because
+		// Windows, by default, runs no script files at all.
+		l.Argv = []string{shell, "-NoExit", "-Command", pwshLoad}
 	case "fish":
 		orig, _ := lookup(env, "XDG_DATA_DIRS")
 		l.Env = setEnv(l.Env, "KC_XDG_DATA_DIRS", orig)

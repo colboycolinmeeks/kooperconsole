@@ -15,21 +15,12 @@ It opens its own window: the tabs are a real tab strip, and each tab's
 terminal is drawn as text below it. Over ssh, or with `kc --tui`, it runs
 inside your terminal instead, with the same keys and windows.
 
-```
-╭──────────╮╭────────╮╭──────────╮
-│◆ server  ││ site ⠋ ││ claude ● │  +
-┘          └┘        └┘          └──────────────────────────────────────────
-% npm run
- ┌─ npm run · ~/site/package.json              ┐
- │ ▶ dev    vite                               │
- │   build  tsc && vite build                  │
- │   test   vitest                             │
- │ ↑↓ choose  tab complete  enter run  esc hide│
- └─────────────────────────────────────────────┘
+> **Using a screen reader on Linux or Windows?** Run `kc --tui` in a
+> terminal your screen reader works with: kc's own window can't be read
+> there yet. On macOS, VoiceOver reads the window. See
+> [Screen readers](DOCUMENTATION.md#screen-readers).
 
- ~/site  ⎇ main · zsh · last: npm run build ✓ 4.2s
- ^] menu  tabs, history, folders, search, layouts, help…                  Mon 7 Dec 14:32
-```
+<img src="docs/images/window.png" width="100%" alt="Kooper Console's window. Three tabs: server, which is pinned, site, and notes, with a dot because it needs attention. The site tab is split into three panes: a build and a failing test, git log and git status, and npm run being typed, with a list of the project's scripts to choose from.">
 
 - **Tabs you can keep:** name them, drag them into order, and pin the ones
   you always want. Pinned tabs sit on the left and can't be closed by
@@ -93,8 +84,15 @@ Download Kooper Console for your system from the
 
 ### macOS
 
-Unzip `kc-VERSION-macos-app.zip` and drag **Kooper Console** into
-Applications. It's one app for Apple silicon and Intel.
+With [Homebrew](https://brew.sh), which also updates it (`brew upgrade`):
+
+```sh
+brew tap colboycolinmeeks/kooperconsole https://github.com/colboycolinmeeks/kooperconsole
+brew install --cask colboycolinmeeks/kooperconsole/kooper-console
+```
+
+That puts `kc` on your `PATH` too. Or by hand: unzip
+`kc-VERSION-macos-app.zip` and drag **Kooper Console** into Applications. It's one app for Apple silicon and Intel.
 
 The app isn't notarised by Apple yet, so the first time you open it macOS
 says it can't check it for malicious software. Click **Done**, go to
@@ -122,12 +120,14 @@ SmartScreen may say *Windows protected your PC*: click **More info**, then
 **Run anyway**.
 
 New tabs run the Command Prompt (`%COMSPEC%`); `shell = pwsh` in the
-config file, or `--shell`, picks PowerShell.
+config file (or `powershell`, for the one Windows comes with), or
+`--shell`, picks PowerShell, where history, folders and script suggestions
+work too.
 
 > **Windows support is a preview.** kc builds and runs there, and its tests
 > pass on Windows, but it hasn't yet been tried by hand on a Windows
-> machine. kc's shell integration isn't there yet either, so the history
-> and script suggestions don't see what you type. Please
+> machine. In the Command Prompt, the history and script suggestions don't
+> see what you type: they need PowerShell. Please
 > [report what you find](https://github.com/colboycolinmeeks/kooperconsole/issues).
 
 ### Linux
@@ -209,7 +209,8 @@ the time.
 | `⌘,` | `ctrl+shift+,` | settings |
 
 On macOS the menu bar has every one of these, and kc's menu's actions
-too. VoiceOver reads the window's text (see
+too. VoiceOver reads the window's text; on Linux and Windows, use
+`kc --tui` with a screen reader (see
 [Screen readers](DOCUMENTATION.md#screen-readers)).
 
 Right-click the empty part of the tab strip to change the theme. `^] c`
@@ -309,11 +310,13 @@ understood without changes.
 
 kc loads a small integration into zsh, bash (4 or later for everything;
 the bash 3.2 that comes with macOS reports commands but can't take them
-from kc) and fish, without changing your dotfiles. It tells kc each
+from kc), fish and PowerShell, without changing your dotfiles. It tells kc each
 command, its folder and result, which is what the history, folders,
 scripts and tab icons use. `--no-integration` turns it off. For a shell
 kc didn't start, for example over ssh, `kc integration zsh` prints the
-script to source.
+script to source. Shells that mark their prompts themselves (OSC 133, as
+fish, Starship and others can) get prompt jumps, `✓`/`✗` marks and output
+copying without it, over ssh too.
 
 Commands that start with a space aren't saved in kc's history, as in your
 shell. The first time kc starts, it imports your shell's history.
@@ -345,7 +348,8 @@ newer matches, `enter` selects one (copying it), `esc` goes back.
 `^] space` labels every URL, path, `file:line`, git hash and IP address on
 screen with a letter or two. Type a label to copy that text, or type it
 with shift to paste it at the cursor: handy for the file in a compiler
-error, or the commit you want to check out.
+error, or the commit you want to check out. Press `space` first to open it
+instead: a URL in your browser, a file in your editor at that line.
 
 Commands that failed or took a second or more get a mark at the right of
 their line: `✓ 2.1s` or `✗ 1`. Click a mark to select that command's output.

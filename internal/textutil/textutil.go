@@ -137,6 +137,13 @@ func ShellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+// PowerShellQuote quotes s for PowerShell, in single quotes, inside which
+// only a single quote is special: it's doubled. PowerShell takes the curly
+// ones for the same thing.
+func PowerShellQuote(s string) string {
+	return "'" + strings.NewReplacer("'", "''", "‘", "‘‘", "’", "’’", "‚", "‚‚", "‛", "‛‛").Replace(s) + "'"
+}
+
 // CmdQuote quotes s for the Windows Command Prompt (cmd.exe): in double
 // quotes, unless it's only letters, digits and \ : / . _ -. Inside them
 // & | < > ^ ( ) , ; = and spaces are plain text. cmd can't escape a "

@@ -14,6 +14,8 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/pointer"
 	uv "github.com/charmbracelet/ultraviolet"
+
+	"github.com/colboycolinmeeks/kooperconsole/internal/weblink"
 )
 
 // screenOf is text drawn on a cols by rows screen, as kc draws its view.
@@ -148,8 +150,8 @@ func pointPos(p image.Point) f32.Point { return f32.Pt(float32(p.X), float32(p.Y
 
 func TestOpenURLRefusesWhatWouldRun(t *testing.T) {
 	for _, u := range []string{"file:///Applications/Calculator.app", "x-man-page://ls", "ftp://example.com", "-a Calculator"} {
-		if err := openURL(u); err == nil {
-			t.Errorf("openURL(%q) opened it", u)
+		if err := weblink.Open(u); err == nil {
+			t.Errorf("weblink.Open(%q) opened it", u)
 		}
 	}
 }

@@ -29,6 +29,7 @@ import (
 	"github.com/colboycolinmeeks/kooperconsole/internal/textutil"
 	"github.com/colboycolinmeeks/kooperconsole/internal/useraction"
 	"github.com/colboycolinmeeks/kooperconsole/internal/version"
+	"github.com/colboycolinmeeks/kooperconsole/internal/weblink"
 )
 
 // Config is everything the UI needs from the command line and the config
@@ -102,6 +103,12 @@ type Config struct {
 	Copy  func(string) error
 	Paste func() (string, error)
 
+	// OpenURL opens a web address; nil means with the system's browser.
+	OpenURL func(string) error
+	// Editor is the command that edits a file; "" means $EDITOR, or else
+	// vi (notepad on Windows).
+	Editor string
+
 	// ConfigFile is where the settings window saves what's changed;
 	// Settings is what that file said at start, as written.
 	ConfigFile string
@@ -130,8 +137,9 @@ type tab struct {
 	nonce  string
 	dir    string // the tab's private folder ($KC_DIR) for requests
 
-	screenKey string // the tab's file in the screens folder; "" none yet
-	restore   []byte // text for the shell's Term to show first (term.Options.Restore)
+	screenKey string    // the tab's file in the screens folder; "" none yet
+	restore   []byte    // text for the shell's Term to show first (term.Options.Restore)
+	saved     savedMark // what that file holds
 
 	// From the shell integration.
 	shell    string
@@ -251,6 +259,8 @@ type model struct {
 	// settings window.
 	rawSettings map[string]string
 
+	screens screenSaver // keeps what tabs show, in case kc crashes
+
 	homeReal  string // the home folder with symlinks resolved
 	now       time.Time
 	animating bool
@@ -279,6 +289,9 @@ func New(cfg Config) (tea.Model, error) {
 	}
 	if cfg.Paste == nil {
 		cfg.Paste = clipboard.Paste
+	}
+	if cfg.OpenURL == nil {
+		cfg.OpenURL = weblink.Open
 	}
 	if cfg.ClockFormat == "" {
 		cfg.ClockFormat = "Mon 2 Jan 15:04"
@@ -779,16 +792,19 @@ func (m *model) handleEvent(ev term.Event) tea.Cmd {
 		}
 		t.running = false
 		m.actionLineDone(t, ev.Code)
+		// Every command has its own time; "last:" shows only those that go
+		// into history.
+		dur := ev.At.Sub(t.cmdStart)
 		if history.Recordable(t.cmd) {
-			t.lastCmd, t.lastExit, t.lastDur = t.cmd, ev.Code, ev.At.Sub(t.cmdStart)
+			t.lastCmd, t.lastExit, t.lastDur = t.cmd, ev.Code, dur
 		}
 		if m.cfg.History != nil {
 			_ = m.cfg.History.Add(history.Entry{Cmd: t.cmd, Dir: t.cmdDir, Exit: ev.Code,
-				Start: t.cmdStart, Ms: t.lastDur.Milliseconds(), Tab: t.id})
+				Start: t.cmdStart, Ms: dur.Milliseconds(), Tab: t.id})
 		}
 		failed := ev.Code != 0 && ev.Code != 130
 		unseen := !isCur || !m.focused
-		if unseen && t.lastDur >= 10*time.Second || t.notify {
+		if unseen && dur >= 10*time.Second || t.notify {
 			t.badge = 1
 			if failed {
 				t.badge = 2
@@ -801,9 +817,9 @@ func (m *model) handleEvent(ev term.Event) tea.Cmd {
 		if t.notify && agent && !unseen {
 			t.notify = false
 		}
-		if t.notify || unseen && m.cfg.NotifyAfter > 0 && t.lastDur >= m.cfg.NotifyAfter {
+		if t.notify || unseen && m.cfg.NotifyAfter > 0 && dur >= m.cfg.NotifyAfter {
 			t.notify = false
-			return m.finishedNotification(t, ev.Code, failed)
+			return m.finishedNotification(t, ev.Code, failed, dur)
 		}
 	case term.EvBuffer:
 		if t.atPrompt {
@@ -877,15 +893,15 @@ func (m *model) updateScripts(t *tab) {
 	t.scrSel = 0
 }
 
-// finishedNotification tells you a command finished: a desktop
+// finishedNotification tells you a command finished, after dur: a desktop
 // notification through the host terminal, and a message if the tab isn't
 // the one you're looking at.
-func (m *model) finishedNotification(t *tab, code int, failed bool) tea.Cmd {
+func (m *model) finishedNotification(t *tab, code int, failed bool, dur time.Duration) tea.Cmd {
 	what := "Finished"
 	if failed {
 		what = fmt.Sprintf("Failed (exit status %d)", code)
 	}
-	text := textutil.OneLine(t.cmd) + " · " + shortDuration(t.lastDur)
+	text := textutil.OneLine(t.cmd) + " · " + shortDuration(dur)
 	if t != m.cur() {
 		m.flash(what+" in "+m.tabLabel(t)+": "+text, failed)
 	}
@@ -952,6 +968,7 @@ func Shutdown(mod tea.Model) {
 	if !ok {
 		return
 	}
+	m.screens.stop()
 	m.saveScreens()
 	m.save()
 	for _, t := range m.allPanes() {

@@ -3,7 +3,11 @@
 
 package term
 
-import "strings"
+import (
+	"strings"
+
+	uv "github.com/charmbracelet/ultraviolet"
+)
 
 // typedLine follows the line being typed in a shell that can't report it
 // (bash): the shell marks where its prompt ends, and what's on the screen
@@ -72,6 +76,15 @@ func (t *Term) readTyped() (string, int) {
 	// Spaces before the cursor were typed; those at the end are only blank.
 	b.WriteString(t.lineCells(end.Line, from, end.Col-1))
 	cur := len([]rune(b.String()))
-	b.WriteString(t.lineText(end.Line, end.Col, w-1))
+	// Nor is a suggestion of the shell's (PowerShell's, from its history),
+	// drawn faint after the cursor, typed yet.
+	last := end.Col
+	for last < w {
+		if c := t.cell(last, end.Line); c != nil && c.Style.Attrs&uv.AttrFaint != 0 {
+			break
+		}
+		last++
+	}
+	b.WriteString(t.lineText(end.Line, end.Col, last-1))
 	return b.String(), cur
 }

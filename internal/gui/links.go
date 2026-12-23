@@ -6,16 +6,15 @@
 package gui
 
 import (
-	"errors"
 	"image"
-	"net/url"
-	"os/exec"
 	"regexp"
 	"runtime"
 	"strings"
 
 	"gioui.org/io/key"
 	uv "github.com/charmbracelet/ultraviolet"
+
+	"github.com/colboycolinmeeks/kooperconsole/internal/weblink"
 )
 
 // A link on kc's screen: a web address in the text, or a hyperlink a
@@ -38,24 +37,6 @@ func linkMod() key.Modifiers {
 // urlRe finds web addresses in text. What ends one is decided after,
 // by trimURL.
 var urlRe = regexp.MustCompile(`(?i)\b(?:https?://|mailto:)[^\s<>"'` + "`" + `{}|\\^]+`)
-
-// openable reports whether u is a link kc will hand to the system: web
-// and mail links only. Never file: (the system would run what it names:
-// an app, a script) nor any other scheme that would start a program, as
-// anything shown in a tab can write a link.
-func openable(u string) bool {
-	p, err := url.Parse(u)
-	if err != nil {
-		return false
-	}
-	switch strings.ToLower(p.Scheme) {
-	case "http", "https":
-		return p.Host != ""
-	case "mailto":
-		return p.Opaque != ""
-	}
-	return false
-}
 
 // trimURL drops what follows a link in a sentence: a full stop, a comma,
 // a closing bracket the link didn't open.
@@ -106,7 +87,7 @@ func linkAt(buf *uv.Buffer, at image.Point) *link {
 // hyperlinkAt is the hyperlink url around at: the cells next to it, on
 // its row and the rows it runs on to, that carry the same link.
 func hyperlinkAt(buf *uv.Buffer, at image.Point, u string) *link {
-	if !openable(u) {
+	if !weblink.Openable(u) {
 		return nil
 	}
 	w := buf.Width()
@@ -189,7 +170,7 @@ func textLinkAt(buf *uv.Buffer, at image.Point) *link {
 		if before(at, start) || before(end, at) {
 			continue
 		}
-		if !openable(u) {
+		if !weblink.Openable(u) {
 			return nil
 		}
 		return &link{url: u, start: start, end: end}
@@ -216,28 +197,4 @@ func (l *link) rows(cols int) []image.Rectangle {
 		out = append(out, image.Rect(x0, y, x1+1, y+1))
 	}
 	return out
-}
-
-// openURL opens u with the system's own handler for it: the browser,
-// the mail app. Only links that pass openable get here: the check is
-// made again, so nothing else can be.
-func openURL(u string) error {
-	if !openable(u) {
-		return errors.New("not a web or mail link: " + u)
-	}
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", u)
-	case "windows":
-		// rundll32 is a windowed program, so no console flashes up.
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", u)
-	default:
-		cmd = exec.Command("xdg-open", u)
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }()
-	return nil
 }

@@ -22,7 +22,7 @@ var Keys = []string{
 	"theme", "shell", "prefix", "restore", "restore-content", "integration",
 	"scrollback", "copy-on-select", "paste-confirm", "clipboard-write", "clock-format",
 	"history-on-up", "esc-clears", "term-program", "layout", "notify-after",
-	"tab-colours", "tab-colors", "record-folder", "log-folder", "command-marks",
+	"tab-colours", "tab-colors", "record-folder", "log-folder", "editor", "command-marks",
 	"ui", "font", "font-size", "font-ligatures", "action-review",
 }
 

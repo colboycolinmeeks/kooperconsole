@@ -21,15 +21,17 @@ Usage:
                                  window opens on its own and you get your
                                  prompt back
   kc --tui [options] [folder]    run in this terminal instead (also what kc
-                                 does over ssh, or with no screen)
+                                 does over ssh, or with no screen); use
+                                 this with a screen reader on Linux and
+                                 Windows, where the window can't be read
   kc status STATE [MESSAGE]      set this tab's icon: working, attention,
                                  idle, done, failed or clear (from any
                                  program running in kc; does nothing
                                  outside kc)
   kc hook claude                 print Claude Code hooks that call kc status,
                                  to add to ~/.claude/settings.json
-  kc integration SHELL           print the shell integration for zsh, bash or
-                                 fish, for shells kc didn't start (ssh)
+  kc integration SHELL           print the shell integration for zsh, bash,
+                                 fish or pwsh, for shells kc didn't start (ssh)
 
 Every key goes to the program in the tab, except one: ctrl+] (shown as ^])
 opens kc's menu, where one key (or a click) runs each action: ^] t opens a
@@ -82,7 +84,8 @@ Config file:
   for anything: "ssh*prod*=red, ~/git/work/*=blue"; colours are red,
   orange, yellow, green, blue, purple, pink and grey), record-folder
   (where ctrl+] R saves recordings, default ~/kc-recordings), log-folder
-  (where ctrl+] l logs tabs, default ~/kc-logs),
+  (where ctrl+] l logs tabs, default ~/kc-logs), editor (the command that
+  opens files, from hints too; default $EDITOR, or vi),
   command-marks (true: ✓ or ✗ and the time beside commands that failed or
   took a second or more; click one to select the command's output), ui
   (auto, gui or tui: the window, or this terminal; default auto), font (the
@@ -91,8 +94,8 @@ Config file:
   (points, default 13; the system's colour emoji font is used for emoji),
   font-ligatures (true: fonts that join characters, such as Fira Code's
   -> and !=, may do so), restore-content (true: reopened tabs show what
-  they showed when kc closed, up to 5000 lines, kept in the state folder's
-  screens/; false keeps only the tabs).
+  they showed when kc closed or crashed, up to 5000 lines, kept in the
+  state folder's screens/; false keeps only the tabs).
 
 Environment:
   KC_THEME       default for --theme

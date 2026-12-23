@@ -77,7 +77,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		case "integration":
 			if len(args) != 2 {
-				fmt.Fprintln(stderr, "kc: usage: kc integration zsh|bash|fish")
+				fmt.Fprintln(stderr, "kc: usage: kc integration zsh|bash|fish|pwsh")
 				return exitUsage
 			}
 			s, err := shellint.Script(args[1])
@@ -148,6 +148,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		ClockFormat:    config.ClockLayout(conf["clock-format"]),
 		RecordFolder:   conf["record-folder"],
 		LogFolder:      conf["log-folder"],
+		Editor:         conf["editor"],
 		HideMarks:      !config.Bool(conf, "command-marks", true),
 		TermProgram:    pick("", "term-program", "", "kc"),
 		Dirs:           dirs,
@@ -402,7 +403,11 @@ func lookPath(name string) (string, error) {
 // first time kc runs.
 func importShellHistory(h *history.Store, shell, home string) {
 	kind := shellint.Kind(shell)
-	path := history.ShellHistoryFile(kind, home, os.Getenv("HISTFILE"))
+	histFile := os.Getenv("HISTFILE")
+	if kind == "pwsh" {
+		histFile = "" // it's another shell's
+	}
+	path := history.ShellHistoryFile(kind, home, histFile)
 	if path == "" {
 		return
 	}

@@ -1,0 +1,27 @@
+# Written by scripts/packages.sh for each release: do not edit by hand.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: ColinMeeks.KooperConsole
+PackageVersion: 1.1.0
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+InstallerType: zip
+NestedInstallerType: portable
+Commands:
+- kc
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/colboycolinmeeks/kooperconsole/releases/download/v1.1.0/kc-1.1.0-windows-amd64.zip
+  InstallerSha256: C9A5BE1E7E4F21FB9B5E1623C6090CAE54123FFD1117C63D6034886B9E056705
+  NestedInstallerFiles:
+  - RelativeFilePath: kc-1.1.0-windows-amd64\kc.exe
+    PortableCommandAlias: kc
+- Architecture: arm64
+  InstallerUrl: https://github.com/colboycolinmeeks/kooperconsole/releases/download/v1.1.0/kc-1.1.0-windows-arm64.zip
+  InstallerSha256: 4EA9F0B74F693F12CF935F80C667CBC6A9FDAF27BA22D3D1C395591BEF530BE6
+  NestedInstallerFiles:
+  - RelativeFilePath: kc-1.1.0-windows-arm64\kc.exe
+    PortableCommandAlias: kc
+ManifestType: installer
+ManifestVersion: 1.28.0

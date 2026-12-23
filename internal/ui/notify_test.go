@@ -111,3 +111,34 @@ func TestAgentTurnWithoutNotify(t *testing.T) {
 		t.Errorf("a long turn with notify-after 30: %q", got)
 	}
 }
+
+// TestUnrecordedCommandsHaveTheirOwnTime: a command that starts with a
+// space isn't shown as the last one, but is timed like any other.
+func TestUnrecordedCommandsHaveTheirOwnTime(t *testing.T) {
+	m := testModel(t)
+	var got []string
+	m.cfg.Notify = func(title, text string) { got = append(got, text) }
+	m.cfg.NotifyAfter = 30 * time.Second
+	tb := m.cur()
+	press(m, "ctrl+]", "t") // look elsewhere
+	run := func(cmd string, d time.Duration) {
+		ev(m, tb, term.Event{Kind: term.EvCommand, Text: cmd, At: clock.Add(-d)})
+		ev(m, tb, term.Event{Kind: term.EvDone, At: clock})
+	}
+	run("make", time.Minute)
+	if len(got) != 1 || tb.badge != 1 {
+		t.Fatalf("a long command: %q, badge %d", got, tb.badge)
+	}
+	tb.badge = 0
+	run(" ls", time.Second)
+	if len(got) != 1 || tb.badge != 0 {
+		t.Errorf("a quick one after it: %q, badge %d", got, tb.badge)
+	}
+	run(" sleep 40", 40*time.Second)
+	if len(got) != 2 || !strings.HasSuffix(got[1], "sleep 40 · 40.0s") && !strings.HasSuffix(got[1], "sleep 40 · 40s") || tb.badge != 1 {
+		t.Errorf("a long one: %q, badge %d", got, tb.badge)
+	}
+	if tb.lastCmd != "make" || tb.lastDur != time.Minute {
+		t.Errorf("last: %q %v", tb.lastCmd, tb.lastDur)
+	}
+}

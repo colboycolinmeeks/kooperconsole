@@ -84,8 +84,27 @@ jobs:
       - name: Windows resources
         if: contains(matrix.platforms, 'windows')
         run: make winres
+      # kc.exe is signed when the repository has the secrets (see
+      # docs/development.md, "Signing kc.exe"). Otherwise the release notes
+      # say how to open it the first time.
       - name: make package
-        run: make package PLATFORMS="${{ matrix.platforms }}"
+        env:
+          WINDOWS_SIGN_STORETYPE: ${{ contains(matrix.platforms, 'windows') && secrets.WINDOWS_SIGN_STORETYPE || '' }}
+          WINDOWS_SIGN_STOREPASS: ${{ contains(matrix.platforms, 'windows') && secrets.WINDOWS_SIGN_STOREPASS || '' }}
+          WINDOWS_SIGN_KEYSTORE: ${{ contains(matrix.platforms, 'windows') && secrets.WINDOWS_SIGN_KEYSTORE || '' }}
+          WINDOWS_SIGN_ALIAS: ${{ contains(matrix.platforms, 'windows') && secrets.WINDOWS_SIGN_ALIAS || '' }}
+          WINDOWS_SIGN_KEYPASS: ${{ contains(matrix.platforms, 'windows') && secrets.WINDOWS_SIGN_KEYPASS || '' }}
+          WINDOWS: ${{ contains(matrix.platforms, 'windows') }}
+        run: |
+          make package PLATFORMS="${{ matrix.platforms }}"
+          if [ "$WINDOWS" = true ]; then
+            if [ -n "$WINDOWS_SIGN_STORETYPE" ]; then
+              echo signed > dist/windows-signing
+            else
+              echo "::warning::No Windows signing credentials in the repository's secrets: kc.exe isn't signed."
+              echo unsigned > dist/windows-signing
+            fi
+          fi
       - name: What the Linux window needs at run time
         if: runner.os == 'Linux'
         run: |
@@ -136,6 +155,7 @@ jobs:
             dist/*.zip
             dist/RELEASE_NOTES.md
             dist/macos-app-signing
+            dist/windows-signing
           if-no-files-found: error
 
   # One release with every archive, one SHA256SUMS for them all, and the
@@ -159,6 +179,7 @@ jobs:
           (cd dist && sha256sum * > SHA256SUMS)
           cat dist/SHA256SUMS
           signing=$(cat "$(find artifacts -name macos-app-signing | head -1)" 2>/dev/null || echo none)
+          windows=$(cat "$(find artifacts -name windows-signing | head -1)" 2>/dev/null || echo none)
           {
             cat "$(find artifacts -name RELEASE_NOTES.md | head -1)"
             echo
@@ -166,6 +187,10 @@ jobs:
             if [ "$signing" = unsigned ]; then
               echo
               sed "s/@VERSION@/$VERSION/g" .github/release-macos-unsigned.md
+            fi
+            if [ "$windows" = unsigned ]; then
+              echo
+              sed "s/@VERSION@/$VERSION/g" .github/release-windows-unsigned.md
             fi
           } > RELEASE_NOTES.md
           cat RELEASE_NOTES.md

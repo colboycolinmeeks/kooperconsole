@@ -11,6 +11,9 @@
 | Linux, ARM64 | `kc-@VERSION@-linux-arm64.tar.gz` | `kc`, with its `.desktop` file and icon |
 | FreeBSD, x86-64 | `kc-@VERSION@-freebsd-amd64.tar.gz` | `kc`, terminal version only (`kc --tui`) |
 
+**Using a screen reader on Linux or Windows?** Run `kc --tui` in a
+terminal: kc's window can't be read there yet.
+
 Each archive also holds the README, changelog and licences. `SHA256SUMS`
 lists every file's checksum: `shasum -a 256 -c SHA256SUMS --ignore-missing`
 (or `sha256sum -c`) checks what you downloaded.

@@ -1,0 +1,26 @@
+# Written by scripts/packages.sh for each release: do not edit by hand.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: ColinMeeks.KooperConsole
+PackageVersion: 1.1.0
+PackageLocale: en-GB
+Publisher: Colin Meeks
+PublisherUrl: https://github.com/colboycolinmeeks
+PublisherSupportUrl: https://github.com/colboycolinmeeks/kooperconsole/issues
+PackageName: Kooper Console
+PackageUrl: https://github.com/colboycolinmeeks/kooperconsole
+License: Apache-2.0
+LicenseUrl: https://github.com/colboycolinmeeks/kooperconsole/blob/main/LICENSE
+Copyright: Copyright 2026 Colin Meeks
+ShortDescription: Terminal with tabs, split panes, searchable history and project scripts
+Moniker: kooper-console
+Tags:
+- cli
+- console
+- shell
+- terminal
+- terminal-emulator
+- tui
+ReleaseNotesUrl: https://github.com/colboycolinmeeks/kooperconsole/releases/tag/v1.1.0
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0

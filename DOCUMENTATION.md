@@ -52,7 +52,7 @@ kc [options] [folder]          the window, or this terminal if there's no screen
 kc --tui [options] [folder]    always in this terminal
 kc status STATE [MESSAGE]      set this tab's icon (from a program inside kc)
 kc hook claude                 print Claude Code hooks that call kc status
-kc integration SHELL           print the shell integration for zsh, bash or fish
+kc integration SHELL           print the shell integration for zsh, bash, fish or pwsh
 ```
 
 ### Window or terminal
@@ -183,7 +183,7 @@ Text size goes from 7 to 40 points. Every other key goes to the program in
 the tab, as in any terminal.
 
 - **⌘K clears the scrollback**, as in Terminal and iTerm (it used to open
-  kc's menu; `⌘P` still does). At a zsh, bash or fish prompt, kc's
+  kc's menu; `⌘P` still does). At a zsh, bash, fish or PowerShell prompt, kc's
   integration redraws the prompt at the top, with what you've typed;
   while a program runs, its screen stays. `^] K` does the same in a
   terminal.
@@ -204,14 +204,18 @@ the tab, as in any terminal.
 
 ### Screen readers
 
+**On Linux and Windows, use `kc --tui`** in a terminal your screen reader
+works with, not the window: Gio, which draws the window, has no
+accessibility there, so a screen reader finds nothing in it. To make that
+the default, put `ui = tui` in the [config file](#configuration-reference), or set
+`KC_UI=tui`; plain `kc` then runs in the terminal too.
+
 On macOS, VoiceOver reads the window as a text area labelled with the tab
 ("Terminal, tab 2 of 3: ~/src"): the screen's text, with the caret where
 the cursor is, so `VO+L` reads the current line. It's brought up to date
 at most a few times a second. kc's footer messages ("Copied", "Kept the
 clipboard…") are announced. The tab strip and kc's panels aren't
-separate elements yet, and Windows and Linux have nothing: Gio, which
-draws the window, has no accessibility on them. `kc --tui` in a terminal
-with a screen reader is the way there for now.
+separate elements yet.
 
 ### Panels
 
@@ -494,6 +498,7 @@ Programs don't need `kc status`; kc also reads:
 | BEL | the tab needs you |
 | OSC 0 and 2 (titles) | a title that keeps changing means working |
 | OSC 52 | setting the clipboard (reading it is refused) |
+| OSC 133 (prompt marks) | [prompt jumps, command marks and copying output](#shells-that-mark-their-own-prompts-osc-133) |
 
 ---
 
@@ -522,11 +527,11 @@ keys instead.
 
 ## Shell integration
 
-kc loads a small script into zsh, bash and fish that tells kc about each
+kc loads a small script into zsh, bash, fish and PowerShell that tells kc about each
 command: what it was, its folder, when it started, how it ended and how
-long it took. In zsh it also reports the line you're typing; bash can't,
-so there kc reads the line off the screen, after a mark the integration
-adds to the end of your prompt (`PS1`). This feeds
+long it took. In zsh it also reports the line you're typing; bash and
+PowerShell can't, so there kc reads the line off the screen, after a mark the integration
+adds to the end of your prompt. This feeds
 [history](#history), [folders](#folders-and-jump),
 [script suggestions](#scripts-and-project-commands),
 [command marks](#command-marks-and-prompt-jumps), "copy last output",
@@ -540,6 +545,7 @@ integration after your own startup files:
 | zsh | `ZDOTDIR` points at kc's folder, whose files source your own (from your original `ZDOTDIR` or home) and then add kc's |
 | bash | `--rcfile`, which sources your usual login files, then kc's |
 | fish | `XDG_DATA_DIRS` gains kc's folder, which fish reads for `vendor_conf.d` |
+| PowerShell | `-NoExit -Command`, which loads kc's after your profile. It's run as text, not as a script file, so Windows' default execution policy doesn't stop it, or need changing |
 
 The scripts are written to kc's cache folder, one copy per kc version.
 
@@ -548,14 +554,34 @@ The scripts are written to kc's cache folder, one copy per kc version.
   line). There, kc pastes the text instead.
 - **fish** doesn't show script suggestions as you type. The scripts window
   (`^] s`) works.
-- **Other shells** (and PowerShell on Windows) run as plain terminals.
+- **PowerShell** 7 on any system, or the 5.1 that comes with Windows
+  (`shell = pwsh` or `shell = powershell`). It needs PSReadLine, which both
+  come with; Windows PowerShell turns that off when a screen reader is
+  running, and kc then hears only the folder and prompts. kc uses the key
+  sequence `F12` `k` there to put text on the command line.
+- **Other shells**, and the Command Prompt, run as plain terminals.
   Tabs, search, hints, copy and paste, layouts and logging all work.
   History, folders, script suggestions, command marks, "copy last output"
   and prompt jumps don't.
 - **`--no-integration`** or `integration = false` turns the integration
   off.
 - **Over ssh**, or in any shell kc didn't start, load it yourself:
-  `kc integration zsh` (or `bash`, `fish`) prints the script to source.
+  `kc integration zsh` (or `bash`, `fish`, `pwsh`) prints the script to
+  source.
+
+### Shells that mark their own prompts (OSC 133)
+
+Many shells and prompts can mark where each prompt, command and output
+begins with OSC 133: fish does by itself, and Starship, Oh My Posh and the
+scripts for iTerm2, WezTerm, kitty, Ghostty and Windows Terminal can. kc
+reads those marks, so [command marks and prompt
+jumps](#command-marks-and-prompt-jumps) and "copy last output" work over
+ssh, in containers and in shells kc has no script for.
+
+Any program can print them, so kc uses them only for that: they never add
+to the history, change the tab's folder or icon, or make kc think it's at a
+prompt. In a tab whose shell has kc's own integration, they count only
+inside a command it's running, such as `ssh`.
 
 ### The environment in a tab
 
@@ -1039,6 +1065,23 @@ Type a label to **copy** that text. Type it with **shift** to **paste**
 it at the cursor, which is handy for the file in a compiler error or the
 commit you want to check out. `esc` cancels.
 
+Press **space** first, so `^] space space`, and the label **opens** it:
+
+- a web address, in your browser. When kc itself runs over ssh, it copies
+  the address instead. Other addresses (`file:`, `ssh:`) aren't opened;
+- a file, in your editor, at the line and column after it for editors kc
+  knows (vi, Vim, Neovim, nano, Emacs, Helix, VS Code, Zed, Sublime Text
+  and others). At a prompt the editor runs in that tab; if something's
+  running there, in a new one. Relative paths are looked for in the tab's
+  folder, then in those above it up to the top of the git repository, and
+  `a/` and `b/` from `git diff` are understood;
+- a folder, by going there.
+
+The editor is the `editor` setting, or `$EDITOR` as kc was started with it,
+or `vi` (`notepad` on Windows). Started from the Dock or an app menu, kc
+doesn't see an `$EDITOR` set in your shell's startup files, so use the
+setting.
+
 Labels use the easiest keys first (`a s d f j k l …`), and the newest
 output, lowest on screen, gets the shortest labels. Text that appears more
 than once gets one label. Full stops, commas and unmatched closing
@@ -1049,7 +1092,8 @@ that's really a word or a number aren't labelled.
 
 ## Command marks and prompt jumps
 
-With the shell integration, a command that failed or took a second or
+With the shell integration, or a shell that
+[marks its own prompts](#shells-that-mark-their-own-prompts-osc-133), a command that failed or took a second or
 more gets a mark at the right of its line, where the line is empty:
 `✓ 2.1s` or `✗ 1` (the exit status). Quick successes stay unmarked.
 **Click a mark** to select that command's output. `command-marks = false`
@@ -1127,7 +1171,7 @@ Close kc and open it again, and your tabs come back: their names, folders,
 colours and pins, the order they were in, and the tab you were on.
 
 With `restore-content` on (the default), each tab also shows what it
-showed when kc closed (up to 5,000 lines of scrollback and screen), above
+showed when kc closed or crashed (up to 5,000 lines of scrollback and screen), above
 a dim `Restored from …` line and a new prompt. So the `claude --resume …`
 line Claude Code prints as you quit it is still there to copy.
 
@@ -1147,16 +1191,17 @@ closes, so the kc you close last is the one that comes back next time.
 - Programs that were running aren't started again: each tab gets a new
   shell.
 - A tab whose folder no longer exists opens in your home folder.
-- Screens are saved when kc closes cleanly (quitting, or closing the
-  window), not when it crashes or is killed.
+- Screens are saved when kc closes, and every 30 seconds while it runs if
+  they've changed, so a crash or a force quit loses at most about the last
+  half minute.
 - The theme you chose and whether [logging](#logging-tabs-to-files) is on
   are remembered too.
 - The tabs are kept in `session.json` and their screens in `screens/`, in
   the state folder, readable only by you.
 - **A saved screen is what the tab showed, secrets included**: a token a
-  command printed is in `screens/` until that tab is closed or shows
-  something else when kc next closes. Run `clear` in a tab to empty its
-  scrollback, and nothing it showed before is kept;
+  command printed is in `screens/` until about 30 seconds after that tab
+  is closed or stops showing it, or until kc closes. Run `clear` in a tab
+  to empty its scrollback, and nothing it showed before is kept;
   `restore-content = false` keeps no screens at all.
 
 ---
@@ -1315,6 +1360,7 @@ font-size = 14
 | `tab-colours` | | `pattern=colour` rules, comma-separated |
 | `record-folder` | `~/kc-recordings` | where `^] R` saves recordings |
 | `log-folder` | `~/kc-logs` | where `^] l` writes logs |
+| `editor` | `$EDITOR`, or `vi` | the command that opens files, for [hints](#hints) and kc's own files |
 | `term-program` | `kc` | the value of `$TERM_PROGRAM` in tabs |
 | `font` | Menlo / Cascadia Mono, Consolas / DejaVu Sans Mono | the window's fonts, comma-separated |
 | `font-size` | `13` | the window's text size, in points |
@@ -1420,9 +1466,9 @@ uses the desktop's clipboard itself; `kc --tui` needs `wl-clipboard`,
 
 Windows 10 or 11, on x64 or ARM, with the window. Support is new and less
 tried than on macOS and Linux. kc runs the Command Prompt (`%COMSPEC%`, or
-set `shell =` for PowerShell) in ConPTY terminals, as plain terminals
-without the shell integration, so the history and script suggestions don't
-see what you type. In the Command Prompt, kc goes to a folder with `cd /d
+set `shell =` for PowerShell) in ConPTY terminals. PowerShell gets the
+[shell integration](#shell-integration); the Command Prompt can't, so there
+the history and script suggestions don't see what you type. In the Command Prompt, kc goes to a folder with `cd /d
 "path"` (so it changes drive too), and quotes paths it types in double
 quotes; `%NAME%` in a path is still expanded by cmd if it's set. Opened
 from Explorer, no console window shows behind the app. `kc.exe` isn't

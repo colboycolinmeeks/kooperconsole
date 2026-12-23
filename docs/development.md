@@ -58,7 +58,7 @@ internal/ui/           the Bubble Tea program: tabs, keys, mouse, windows, drawi
                        engine.go is the same, for the window (no tab bar)
 internal/gui/          the window (Gio): tab strip, text grid, keys, mouse, tab menu
 internal/term/         one tab's terminal: the pty (ConPTY on Windows), the emulator, kc's escape sequences, the foreground program
-internal/shellint/     the zsh, bash and fish integration scripts, and how each shell is started with them
+internal/shellint/     the zsh, bash, fish and PowerShell integration scripts, and how each shell is started with them
 internal/history/      kc's command history, and importing the shell's
 internal/places/       folder listings, frequent folders, the git branch
 internal/tasks/        scripts from package.json, deno.json, composer.json, Makefile, justfile, Taskfile, mise.toml,
@@ -88,7 +88,7 @@ Each package has its own tests, next to the code.
   `KC_FRAMES=/some/folder` to save each frame as a PNG.
 - **The terminal** (`internal/term`) is fed bytes with `Feed` and checked
   through `LineText`, `Render` and the events it sends.
-- **The shell integration** tests start real zsh, bash and fish (each is
+- **The shell integration** tests start real zsh, bash, fish and PowerShell (each is
   skipped if not installed), type into them, and check the events kc gets
   back, including requests that put text on the command line.
 - **End to end**, `cmd/kc` builds kc and runs it in a pseudo-terminal with
@@ -229,6 +229,63 @@ publishes the app signed ad hoc, with a warning in the run, and adds
 [the steps to open it](../.github/release-macos-unsigned.md) (Open Anyway
 in System Settings) to the release notes.
 
+## Signing kc.exe
+
+Unsigned, `kc.exe` gets SmartScreen's *Windows protected your PC*. Signed,
+it names its publisher; SmartScreen may still ask until the certificate or
+the file has built up a reputation.
+
+Certificate authorities now keep the key on hardware or in a service of
+theirs, so signing means an account with a service, not a file. `make
+release` signs each `kc.exe` it builds when these are set, with
+[scripts/windows-sign.sh](../scripts/windows-sign.sh). It uses
+[Jsign](https://ebourg.github.io/jsign/), which works with most services
+and needs Java. For releases, add them as Actions secrets:
+
+| Secret | Azure Artifact Signing | SSL.com eSigner |
+|---|---|---|
+| `WINDOWS_SIGN_STORETYPE` | `TRUSTEDSIGNING` | `ESIGNER` |
+| `WINDOWS_SIGN_STOREPASS` | `tenantId\|clientId\|clientSecret` | `username\|password` |
+| `WINDOWS_SIGN_KEYSTORE` | the region's endpoint, such as `weu.codesigning.azure.net` | |
+| `WINDOWS_SIGN_ALIAS` | `account/profile` | the credential ID, if there are several |
+| `WINDOWS_SIGN_KEYPASS` | | the base64 TOTP secret |
+
+Jsign's page has the values for other services. Without the secrets, the
+workflow publishes `kc.exe` unsigned, with a warning in the run, and adds
+[the steps to open it](../.github/release-windows-unsigned.md) to the
+release notes. Once a release is signed, take the SmartScreen steps out of
+the README's Windows section, as the Gatekeeper ones from its macOS section
+once that app is notarised.
+
+## Screenshots
+
+`make screenshots` redraws `docs/images/window.png`, in the README, and
+`docs/images/social-preview.png`, the picture shown with links to the
+repository. It's kc's real window, drawn off screen, with real shells in a
+made-up project
+([screenshot_test.go](../internal/gui/screenshot_test.go)), so nothing of
+yours is in it. Run it on a Mac, for the same fonts, when the window's look
+changes. GitHub takes the social preview only by hand: **Settings → General
+→ Social preview → Edit**.
+
+## Homebrew and winget
+
+`make packages`, run once a release is published, writes both from its
+`SHA256SUMS` ([scripts/packages.sh](../scripts/packages.sh)):
+
+- **Homebrew:** [Casks/kooper-console.rb](../Casks/kooper-console.rb).
+  This repository is its own tap, so the cask is out as soon as it's on
+  `main`. Once the app is notarised, run it with `NOTARISED=1`, which drops
+  the note about Open Anyway. Homebrew's main cask list takes only
+  notarised apps that are well enough known.
+- **winget:** the three files in [packaging/winget](../packaging/winget).
+  They reach `winget install` through a pull request to
+  [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), which
+  holds them in `manifests/c/ColinMeeks/KooperConsole/VERSION/`. On Windows,
+  check them first with `winget validate --manifest packaging\winget`, and
+  try them with `winget settings --enable LocalManifestFiles` and
+  `winget install --manifest packaging\winget`.
+
 ## Versions and releases
 
 The version is `Version` in [internal/version/version.go](../internal/version/version.go),
@@ -255,6 +312,10 @@ To make a release:
    git tag -a v1.0.0 -m "Kooper Console 1.0.0"
    git push origin v1.0.0
    ```
+
+6. When the release is out, run `make packages`, commit what it wrote and
+   push it, and send winget its pull request
+   ([Homebrew and winget](#homebrew-and-winget)).
 
 The [Release workflow](../.github/workflows/release.yml) checks that the tag
 matches `Version`, runs `make check`, and builds every platform with

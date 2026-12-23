@@ -36,12 +36,14 @@ type hint struct {
 }
 
 // hintState labels what's on screen. Typing a label copies that text;
-// typing it with shift pastes it into the tab, at the cursor.
+// typing it with shift pastes it into the tab, at the cursor; and after
+// space, typing it opens what it names.
 type hintState struct {
 	tab   *tab
 	hints []hint
 	typed string
 	paste bool // the label was started with shift
+	open  bool // space was pressed: open, don't copy
 }
 
 func (m *model) actHints() tea.Cmd {
@@ -159,6 +161,9 @@ func (m *model) handleHintKey(msg tea.KeyPressMsg) tea.Cmd {
 	case "esc", "ctrl+c", "ctrl+g":
 		m.hints = nil
 		return nil
+	case "space":
+		h.open = !h.open
+		return nil
 	case "backspace":
 		if h.typed != "" {
 			h.typed = h.typed[:len(h.typed)-1]
@@ -192,8 +197,11 @@ func (m *model) handleHintKey(msg tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-// useHint copies the hint's text, or pastes it into the tab.
+// useHint copies the hint's text, pastes it into the tab or opens it.
 func (m *model) useHint(h *hintState, ht hint) tea.Cmd {
+	if h.open {
+		return m.openHint(h.tab, ht.text)
+	}
 	if h.paste {
 		h.tab.scroll = 0
 		h.tab.term.Paste(ht.text)
@@ -249,5 +257,8 @@ func (m *model) hintFooter() []seg {
 	if m.hints.typed != "" {
 		segs = append(segs, seg{m.hints.typed + "  ", th.Bar})
 	}
-	return append(segs, keySegs(th, []menuItem{{"label", "copy"}, {"Shift+label", "paste"}, {"esc", "cancel"}})...)
+	if m.hints.open {
+		return append(segs, keySegs(th, []menuItem{{"label", "open"}, {"space", "copy or paste instead"}, {"esc", "cancel"}})...)
+	}
+	return append(segs, keySegs(th, []menuItem{{"label", "copy"}, {"Shift+label", "paste"}, {"space", "open"}, {"esc", "cancel"}})...)
 }

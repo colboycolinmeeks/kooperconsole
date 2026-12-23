@@ -169,6 +169,9 @@ var settings = []setting{
 	{key: "log-folder", kind: kindText, desc: "where logs go; empty: ~/kc-logs",
 		get: func(m *model) string { return m.cfg.LogFolder },
 		set: func(m *model, v string) error { m.cfg.LogFolder = v; return nil }},
+	{key: "editor", kind: kindText, desc: "opens files; empty: $EDITOR, or vi",
+		get: func(m *model) string { return m.cfg.Editor },
+		set: func(m *model, v string) error { m.cfg.Editor = v; return nil }},
 	{key: "scrollback", kind: kindNumber, max: 1 << 30, when: applyNewTabs, desc: "lines kept per tab",
 		get: func(m *model) string { return strconv.Itoa(m.cfg.Scrollback) },
 		set: func(m *model, v string) error {
