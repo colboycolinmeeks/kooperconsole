@@ -43,7 +43,7 @@ var Releases = []Release{
 	{
 		Version: "1.2.0",
 		Name:    "Starlight",
-		Date:    "2026-12-22",
+		Date:    "2026-12-23",
 		Notes: []string{
 			"kc no longer freezes, loses history or misplaces its marks, however much a program prints.",
 			"",

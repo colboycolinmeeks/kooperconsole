@@ -7,7 +7,7 @@ same notes are shown in the program when you press **ctrl+] w** (What's new).
 Versions follow [semantic versioning](https://semver.org); downloads are on
 the [releases page](https://github.com/colboycolinmeeks/kooperconsole/releases).
 
-## [1.2.0](https://github.com/colboycolinmeeks/kooperconsole/releases/tag/v1.2.0) — Starlight (2026-12-22)
+## [1.2.0](https://github.com/colboycolinmeeks/kooperconsole/releases/tag/v1.2.0) — Starlight (2026-12-23)
 
 kc no longer freezes, loses history or misplaces its marks, however much a program prints.
 
