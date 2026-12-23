@@ -1,7 +1,7 @@
 # Written by scripts/packages.sh for each release: don't edit by hand.
 cask "kooper-console" do
-  version "1.1.0"
-  sha256 "2d19de6ae92d2225346b8afcae6b18161a67ad1810dbf5f6e4694fea8164778c"
+  version "1.2.0"
+  sha256 "8cd31601561f9cf9d0548d2467320357575eee73a82881ac6ba912f7ad1e6561"
 
   url "https://github.com/colboycolinmeeks/kooperconsole/releases/download/v#{version}/kc-#{version}-macos-app.zip"
   name "Kooper Console"

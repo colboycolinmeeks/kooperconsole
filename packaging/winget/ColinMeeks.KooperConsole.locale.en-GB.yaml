@@ -2,7 +2,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: ColinMeeks.KooperConsole
-PackageVersion: 1.1.0
+PackageVersion: 1.2.0
 PackageLocale: en-GB
 Publisher: Colin Meeks
 PublisherUrl: https://github.com/colboycolinmeeks
@@ -21,6 +21,6 @@ Tags:
 - terminal
 - terminal-emulator
 - tui
-ReleaseNotesUrl: https://github.com/colboycolinmeeks/kooperconsole/releases/tag/v1.1.0
+ReleaseNotesUrl: https://github.com/colboycolinmeeks/kooperconsole/releases/tag/v1.2.0
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0
