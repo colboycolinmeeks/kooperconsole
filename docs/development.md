@@ -323,7 +323,7 @@ matches `Version`, runs `make check`, and builds every platform with
 
 | Runner | Builds |
 |---|---|
-| `macos-latest` | `darwin-amd64`, `darwin-arm64`, and the universal `macos-app` |
+| `macos-15-intel` | `darwin-amd64`, `darwin-arm64`, and the universal `macos-app` |
 | `ubuntu-22.04` | `linux-amd64`, `windows-amd64`, `windows-arm64` (with `make winres` first, for the icon and version in `kc.exe`), and `freebsd-amd64` (without the window) |
 | `ubuntu-22.04-arm` | `linux-arm64` |
 

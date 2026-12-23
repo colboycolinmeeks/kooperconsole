@@ -60,7 +60,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # Intel: it builds for both, and GitHub's Apple silicon Macs
+          # (macos-latest) can be too busy for the job to start.
+          - os: macos-15-intel
             platforms: darwin/amd64 darwin/arm64
           - os: ubuntu-22.04
             platforms: linux/amd64 freebsd/amd64 windows/amd64 windows/arm64
